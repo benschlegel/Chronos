@@ -45,6 +45,18 @@ export async function setRemindersDone(ids: string[]) {
 	);
 }
 
+export async function addReceiverToReminder(_id: string, receiverId: string) {
+	const database = dbClient.db(dbName);
+	const reminderCollection = database.collection<CreateReminder>(collectionName);
+	// Find reminder by id and add receiver
+	await reminderCollection.findOneAndUpdate(
+		{ _id: _id },
+		{
+			$addToSet: { receiverIds: receiverId },
+		});
+}
+
+
 export async function addChoice(choice: Choice) {
 	const database = dbClient.db(dbName);
 	const choiceCollection = database.collection<CreateChoice>(collectionName);

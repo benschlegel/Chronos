@@ -4,7 +4,7 @@ import { ButtonCustomID, ModalCustomID, SlashCommand } from './types';
 import { readdirSync } from 'fs';
 import { join } from 'path';
 import { Choice, CreateReminder } from './utils/DBTypes';
-import { addChoice, clearChoices, findDueReminders, getChoices, getFullChoice, setChoice, setRemindersDone } from './utils/databaseAcces';
+import { addChoice, addReceiverToReminder, clearChoices, findDueReminders, getChoices, getFullChoice, setChoice, setRemindersDone } from './utils/databaseAcces';
 import { getEmojiFromIndexWithChoice, randomIntFromInterval } from './functions';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -43,13 +43,27 @@ function sendReminders() {
 		console.log('all due reminders: ', reminders);
 		const reminderIds = reminders.map(reminder => reminder._id);
 		for (const reminder of reminders) {
-			for (const receiverId of reminder.receiverIds) {
-				client.users.send(receiverId, 'calling you about your extended car warranty: "' + reminder.reminderContent + '"');
-			}
+			sendReminder(reminder);
 			setRemindersDone(reminderIds);
 		}
 	});
+}
 
+function sendReminder(reminder: CreateReminder) {
+	// Check if bot should send dm or in original channel
+	if (reminder.sendInOriginalChannel) {
+		// Convert all ids to discord "@" tags to be used in the message later
+		const discordTags: string[] = [];
+		for (const receiverId of reminder.receiverIds) {
+			discordTags.push('<@' + receiverId + '>');
+		}
+		const channel = client.channels.cache.get(reminder.channelId) as TextChannel;
+		channel.send('calling you about your extended car warranty: "' + reminder.reminderContent + '"\n\n' + discordTags.join('\n'));
+	} else {
+		for (const receiverId of reminder.receiverIds) {
+			client.users.send(receiverId, 'calling you about your extended car warranty: "' + reminder.reminderContent + '"');
+		}
+	}
 }
 
 // load commands
@@ -90,15 +104,18 @@ client.on('interactionCreate', async interaction => {
 				]);
 
 			await interaction.showModal(modal);
-		}
-		else if (interaction.customId === 'add-remindee' as ButtonCustomID) {
+		} else if (interaction.customId === 'add-remindee' as ButtonCustomID) {
 			// Database access
 			const messageId = interaction.message?.id as string;
-		}
-		else if (interaction.customId === 'edit-reminder' as ButtonCustomID) {
-			// Database access
-			const messageId = interaction.message?.id as string;
+			const userId = interaction.user.id;
 
+			// Add to db
+			await addReceiverToReminder(messageId, userId);
+			// Reply to user
+			await interaction.reply({ content: ':white_check_mark: Successfully added you to this reminder', ephemeral: true });
+		} else if (interaction.customId === 'edit-reminder' as ButtonCustomID) {
+			// Database access
+			const messageId = interaction.message?.id as string;
 		}
 	}
 
@@ -159,8 +176,7 @@ client.on('interactionCreate', async interaction => {
 
 	try {
 		await command.execute(interaction);
-	}
-	catch (error) {
+	} catch (error) {
 		console.error(error);
 		await interaction.reply({ content: 'There was an error while executing this command!', ephemeral: true });
 	}
