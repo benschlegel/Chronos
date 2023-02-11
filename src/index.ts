@@ -3,41 +3,45 @@ import { ActionRowBuilder, APIEmbed, APIEmbedField, Client, Collection, EmbedBui
 import { ButtonCustomID, ModalCustomID, SlashCommand } from './types';
 import { readdirSync } from 'fs';
 import { join } from 'path';
-import { Choice } from './utils/DBTypes';
-import { addChoice, clearChoices, deleteOldPolls, getChoices, getFullChoice, setChoice } from './utils/databaseAcces';
+import { Choice, CreateReminder } from './utils/DBTypes';
+import { addChoice, clearChoices, findDueReminders, getChoices, getFullChoice, setChoice } from './utils/databaseAcces';
 import { getEmojiFromIndexWithChoice, randomIntFromInterval } from './functions';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
 
 // Deletes all polls that are finished once per hour
-// setInterval(deleteOldPolls, (60 * 60 * 1000));
+// Start setInterval on full minutes (so reminders are accurate)
+const currSeconds = new Date().getSeconds();
+
+// 60 - currSeconds to get seconds until full minute
+// multiply by 1000 to get ms and add 1000ms to make filtering db easier
+const timeout = ((60 - currSeconds) * 1000) + 1000;
+// const timeout = 1000;
+console.log('waiting for: ' + timeout);
+
+setTimeout(() => {
+	// Trigger all reminders that are due
+	console.log('triggering timeout');
+	setInterval(sendReminders, (60 * 1000));
+}, timeout);
 
 // Create a new client instance
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers] });
-
-// setInterval(pingUserInChannel('162948428316278785', '1073654116401807461'), 30000);
-
-
-function pingUser(id: string) {
-	return () => {
-		client.users.send(id, 'seas');
-	};
-}
-
-function pingUserInChannel(userId: string, channelId: string) {
-	return async () => {
-		const channel = client.channels.cache.get(channelId) as TextChannel;
-		const message = await channel.send('content <@162948428316278785>');
-		console.log('created message on: ' + new Date(message.createdTimestamp));
-	};
-}
 
 // When the client is ready, run this code (only once)
 // We use 'c' for the event parameter to keep it separate from the already defined 'client'
 client.once(Events.ClientReady, c => {
 	console.log(`Ready! Logged in as ${c.user.tag}`);
 });
+
+function sendReminders() {
+	console.log('sending reminder...');
+	findDueReminders().then((reminders) => {
+		console.log('all due reminders: ', reminders);
+	});
+
+}
 
 // load commands
 client.slashCommands = new Collection<string, SlashCommand>();
@@ -78,118 +82,14 @@ client.on('interactionCreate', async interaction => {
 
 			await interaction.showModal(modal);
 		}
-		else if (interaction.customId === 'yes-no-choice' as ButtonCustomID) {
+		else if (interaction.customId === 'add-remindee' as ButtonCustomID) {
 			// Database access
 			const messageId = interaction.message?.id as string;
-			const yesChoice: Choice = { updateId: messageId, name: 'yes' };
-			const noChoice: Choice = { updateId: messageId, name: 'no' };
-			await clearChoices(messageId);
-			await addChoice(yesChoice);
-			await addChoice(noChoice);
-			const choices = await getChoices(messageId) as string[];
-			const fullChoice = await getFullChoice(messageId);
-			const choiceTitle = fullChoice?.choiceTitle as string;
-
-			// Dont reroll choice if already complete
-			if (fullChoice?.isComplete === true) {
-				await interaction.reply({ content: ':warning: Choice has already been decided, start a new one if you want to reroll.\n:x: Did not complete action.', ephemeral: true });
-				return;
-			}
-			// TODO: refactor duplicate code
-			// Build new embed
-			// Fill in static fields
-			const newFields: APIEmbedField[] = [
-				{ name: '\u200B', value: '\u200B' },
-				{ name: '📊 Prompt', value: choiceTitle },
-				{ name: '\u200B', value: '\u200B' },
-			];
-
-			// Add choices ✅ ❌
-			for (let i = 0; i < choices.length; i++) {
-				newFields.push({ name: getEmojiFromIndexWithChoice(i, choices[i]) + ' Choice', value: choices[i] });
-			}
-
-			// Get old embed
-			const receivedEmbed = interaction.message?.embeds[0] as APIEmbed | JSONEncodable<APIEmbed>;
-			const choiceEmbed = EmbedBuilder.from(receivedEmbed);
-			interaction.message?.edit({
-				embeds: [
-					choiceEmbed
-						.setDescription('*⚡ click "Make choice" button to start decision*')
-						.setFields([])
-						.addFields(
-							newFields,
-						),
-				],
-			});
-			interaction.deferUpdate();
 		}
-		else if (interaction.customId === 'start-choice' as ButtonCustomID) {
+		else if (interaction.customId === 'edit-reminder' as ButtonCustomID) {
 			// Database access
 			const messageId = interaction.message?.id as string;
-			const choices = await getChoices(messageId) as string[];
-			const fullChoice = await getFullChoice(messageId);
-			if (!fullChoice) {
-				return;
-			}
-			// Send error message if no choices have been added
-			if (choices.length === 0) {
-				await interaction.reply({ content: ':warning: Can\'t make choice without options, add choice to get started.\n:x: Did not complete action.', ephemeral: true });
-				return;
-			}
 
-			// Send error message if there's not enough options
-			if (choices.length < 2) {
-				await interaction.reply({ content: ':warning: Add at least 2 options to make decision.\n:x: Did not complete action.', ephemeral: true });
-				return;
-			}
-
-			// Dont reroll choice if already complete
-			if (fullChoice?.isComplete === true) {
-				await interaction.reply({ content: ':warning: Choice has already been decided, start a new one if you want to reroll.\n:x: Did not complete action.', ephemeral: true });
-				return;
-			}
-			const choiceTitle = fullChoice?.choiceTitle as string;
-
-			// Fill in static fields
-			const newFields: APIEmbedField[] = [
-				{ name: '\u200B', value: '\u200B' },
-				{ name: '📊 Prompt', value: choiceTitle },
-				{ name: '\u200B', value: '\u200B' },
-			];
-
-			// Add choices
-			for (let i = 0; i < choices.length; i++) {
-				newFields.push({ name: getEmojiFromIndexWithChoice(i, choices[i]) + ' Choice', value: choices[i] });
-			}
-
-
-			const winningChoiceIndex = randomIntFromInterval(0, choices.length - 1);
-			const finalChoice = choices[winningChoiceIndex];
-
-			// Add fields for decision
-			newFields.push({ name: '\u200B', value: '\u200B' });
-			newFields.push({ name: '⚡ Final Decision', value: getEmojiFromIndexWithChoice(winningChoiceIndex, finalChoice) + ' ' + finalChoice });
-
-			// Set database entries
-			fullChoice!.isComplete = true;
-			fullChoice!.finalChoice = finalChoice;
-			await setChoice(messageId, fullChoice!);
-			// Get old embed
-			const receivedEmbed = interaction.message?.embeds[0] as APIEmbed | JSONEncodable<APIEmbed>;
-			const choiceEmbed = EmbedBuilder.from(receivedEmbed);
-			interaction.message?.edit({
-				embeds: [
-					choiceEmbed
-						.setDescription(':warning: *This choice has been decided.*')
-						.setFields([])
-						.addFields(
-							newFields,
-						),
-				],
-				components: [],
-			});
-			interaction.deferUpdate();
 		}
 	}
 
@@ -209,7 +109,7 @@ client.on('interactionCreate', async interaction => {
 			await addChoice(newChoice);
 			const choices = await getChoices(messageId) as string[];
 			const fullChoice = await getFullChoice(messageId);
-			const choiceTitle = fullChoice?.choiceTitle as string;
+			const choiceTitle = 'test';
 			// Fill in static fields
 			const newFields: APIEmbedField[] = [
 				{ name: '\u200B', value: '\u200B' },

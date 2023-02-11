@@ -1,5 +1,5 @@
 import { MongoClient, ObjectId } from 'mongodb';
-import { Choice, CreateChoice } from './DBTypes';
+import { Choice, CreateChoice, CreateReminder } from './DBTypes';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
@@ -10,24 +10,32 @@ const collectionName = 'reminders';
 // Use connect method to connect to the server
 const dbClient = new MongoClient(uri);
 
-export async function createChoice(choice: CreateChoice): Promise<string> {
-	if (!choice.choices) {
-		choice.choices = [];
-	}
+export async function createReminder(reminder: CreateReminder): Promise<string> {
 	const database = dbClient.db(dbName);
 	// Specifying a Schema is optional, but it enables type hints on
 	// finds and inserts
-	const choiceCollection = database.collection<CreateChoice>(collectionName);
-	const result = await choiceCollection.insertOne(choice);
+	const reminderCollection = database.collection<CreateReminder>(collectionName);
+	const result = await reminderCollection.insertOne(reminder);
 	return result.insertedId;
 }
 
-export async function deleteOldPolls() {
+export async function deleteOldReminders() {
 	const database = dbClient.db(dbName);
 	// Specifying a Schema is optional, but it enables type hints on
 	// finds and inserts
-	const choiceCollection = database.collection<CreateChoice>(collectionName);
+	const choiceCollection = database.collection<CreateReminder>(collectionName);
 	choiceCollection.deleteMany({ isComplete: true });
+}
+
+export async function findDueReminders() {
+	console.log('searching for reminders...');
+	// Get current timestamp
+	const now = new Date();
+
+	const database = dbClient.db(dbName);
+	const choiceCollection = database.collection<CreateChoice>(collectionName);
+	const choices = await choiceCollection.find({ reminderDate: { $lte: now }, isComplete: false }).toArray();
+	return choices;
 }
 
 export async function addChoice(choice: Choice) {

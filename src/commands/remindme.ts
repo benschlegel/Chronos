@@ -1,9 +1,10 @@
 import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, ModalActionRowComponentBuilder } from 'discord.js';
-import { CreateChoice } from 'src/utils/DBTypes';
 import { choiceRow1 } from '../components/buttons';
 import { OriginalPollEmbed } from '../components/embeds';
 import { SlashCommand } from '../types';
 import * as chrono from 'chrono-node';
+import { createReminder } from '../utils/databaseAcces';
+import { CreateReminder } from '../utils/DBTypes';
 
 
 // Name of options
@@ -46,7 +47,7 @@ const command : SlashCommand = {
 			return;
 		}
 
-		const reminderDate = chronoResult[0].date().toLocaleString();
+		const reminderDate = chronoResult[0].date();
 
 		// Get date text (e.g. "in 2 hours" and remove it from original promt), then trim trailing/leading whitespace
 		const dateText = chronoResult[0].text;
@@ -60,7 +61,7 @@ const command : SlashCommand = {
 			.addFields(
 				{ name: '🛎️ Reminder:', value: reminderContent ?? 'no name provided' },
 				{ name: '\u200B', value: '\u200B' },
-				{ name:  'On', value: '📅 ' + reminderDate })
+				{ name:  'On', value: '📅 ' + reminderDate.toLocaleString() })
 			.setTimestamp(new Date())
 		;
 
@@ -72,6 +73,17 @@ const command : SlashCommand = {
 			components: [choiceRow1],
 			fetchReply: true,
 		});
+
+		const newReminder: CreateReminder = {
+			_id: message.id,
+			channelId: message.channelId,
+			receiverIds: [commandUserId],
+			reminderContent: reminderContent,
+			reminderDate: reminderDate,
+			sendInOriginalChannel: false,
+			isComplete: false,
+		};
+		await createReminder(newReminder);
 	},
 };
 
