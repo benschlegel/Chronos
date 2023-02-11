@@ -45,6 +45,17 @@ export async function setRemindersDone(ids: string[]) {
 	);
 }
 
+export async function isUserReminderOwner(reminderId: string, userid: string) {
+	const database = dbClient.db(dbName);
+	const reminderCollection = database.collection<CreateReminder>(collectionName);
+	const doc = await reminderCollection.findOne(
+		{ _id: reminderId },
+	);
+
+	// user is the owner, if he is the first entry in receivers array
+	return doc?.receiverIds[0] === userid;
+}
+
 export async function addReceiverToReminder(_id: string, receiverId: string) {
 	const database = dbClient.db(dbName);
 	const reminderCollection = database.collection<CreateReminder>(collectionName);

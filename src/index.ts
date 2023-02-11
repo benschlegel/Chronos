@@ -4,7 +4,7 @@ import { ButtonCustomID, ModalCustomID, SlashCommand } from './types';
 import { readdirSync } from 'fs';
 import { join } from 'path';
 import { Choice, CreateReminder } from './utils/DBTypes';
-import { addChoice, addReceiverToReminder, clearChoices, findDueReminders, getChoices, getFullChoice, setChoice, setRemindersDone } from './utils/databaseAcces';
+import { addChoice, addReceiverToReminder, clearChoices, findDueReminders, getChoices, getFullChoice, isUserReminderOwner, setChoice, setRemindersDone } from './utils/databaseAcces';
 import { getEmojiFromIndexWithChoice, randomIntFromInterval } from './functions';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -117,12 +117,24 @@ client.on('interactionCreate', async interaction => {
 		} else if (interaction.customId === 'edit-reminder' as ButtonCustomID) {
 			// Database access
 			const messageId = interaction.message?.id as string;
+		} else if (interaction.customId === 'cancel-reminder' as ButtonCustomID) {
+			const messageId = interaction.message?.id as string;
+			const userId = interaction.user.id;
+
+			// Check permissions
+			const isOwner = await isUserReminderOwner(messageId, userId);
+			if (!isOwner) {
+				interaction.reply({ content: ':x: You are not the owner of the reminder, did not delete.', ephemeral: true });
+				return;
+			}
+
+			// Clear to db
+			await setRemindersDone([messageId]);
+			// Reply to user
+			await interaction.reply({ content: ':white_check_mark: Successfully deleted reminder', ephemeral: true });
+			// TODO: edit embed
 		}
 	}
-
-	// TODO: fix polls in private chat
-	// TODO: only let author edit poll
-	// TODO: add uniform error response handler
 
 	// Gets executed after modal submit
 	if (interaction.type === InteractionType.ModalSubmit) {

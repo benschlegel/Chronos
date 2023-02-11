@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, ModalActionRowComponentBuilder } from 'discord.js';
-import { choiceRow1 } from '../components/buttons';
+import { buttonRow1, buttonRow2 } from '../components/buttons';
 import { OriginalPollEmbed } from '../components/embeds';
 import { SlashCommand } from '../types';
 import * as chrono from 'chrono-node';
@@ -70,7 +70,7 @@ const command : SlashCommand = {
 			embeds: [
 				choiceEmbed,
 			],
-			components: [choiceRow1],
+			components: [buttonRow1, buttonRow2],
 			fetchReply: true,
 		});
 
