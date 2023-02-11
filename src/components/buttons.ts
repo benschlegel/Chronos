@@ -5,27 +5,18 @@ import { ButtonCustomID } from 'src/types';
 
 // MakeChoice Buttons
 
-const addChoiceID: ButtonCustomID = 'add-text-choice';
-const yesNoChoiceID: ButtonCustomID = 'yes-no-choice';
+const addRemindeeID: ButtonCustomID = 'add-remindee';
+const editReminderID: ButtonCustomID = 'edit-reminder';
 export const choiceRow1 = new ActionRowBuilder()
 	.addComponents(
 		new ButtonBuilder()
-			.setCustomId(addChoiceID)
-			.setLabel('✏️ Add choice')
+			.setCustomId(addRemindeeID)
+			.setLabel('📅 Remind me as well')
 			.setStyle(ButtonStyle.Primary),
 	)
 	.addComponents(
 		new ButtonBuilder()
-			.setCustomId(yesNoChoiceID)
-			.setLabel('✏️ Convert to yes/no choice')
+			.setCustomId(editReminderID)
+			.setLabel('✏️ Edit reminder')
 			.setStyle(ButtonStyle.Secondary),
-	);
-
-const startChoiceID: ButtonCustomID = 'start-choice';
-export const choiceRow2 = new ActionRowBuilder()
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(startChoiceID)
-			.setLabel('✅ Make choice')
-			.setStyle(ButtonStyle.Success),
 	);

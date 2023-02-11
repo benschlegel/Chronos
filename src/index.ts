@@ -1,5 +1,5 @@
 // Require the necessary discord.js classes
-import { ActionRowBuilder, APIEmbed, APIEmbedField, Client, Collection, EmbedBuilder, Events, GatewayIntentBits, InteractionType, JSONEncodable, ModalActionRowComponentBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
+import { ActionRowBuilder, APIEmbed, APIEmbedField, Client, Collection, EmbedBuilder, Events, GatewayIntentBits, InteractionType, JSONEncodable, ModalActionRowComponentBuilder, ModalBuilder, TextChannel, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { ButtonCustomID, ModalCustomID, SlashCommand } from './types';
 import { readdirSync } from 'fs';
 import { join } from 'path';
@@ -15,6 +15,23 @@ const process = require('process');
 
 // Create a new client instance
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers] });
+
+// setInterval(pingUserInChannel('162948428316278785', '1073654116401807461'), 30000);
+
+
+function pingUser(id: string) {
+	return () => {
+		client.users.send(id, 'seas');
+	};
+}
+
+function pingUserInChannel(userId: string, channelId: string) {
+	return async () => {
+		const channel = client.channels.cache.get(channelId) as TextChannel;
+		const message = await channel.send('content <@162948428316278785>');
+		console.log('created message on: ' + new Date(message.createdTimestamp));
+	};
+}
 
 // When the client is ready, run this code (only once)
 // We use 'c' for the event parameter to keep it separate from the already defined 'client'

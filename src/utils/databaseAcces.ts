@@ -5,8 +5,8 @@ import { Choice, CreateChoice } from './DBTypes';
 const process = require('process');
 
 const uri = process.env['MONGO_URI'];
-const dbName = 'PickerPal';
-const collectionName = 'choices';
+const dbName = 'Chronos';
+const collectionName = 'reminders';
 // Use connect method to connect to the server
 const dbClient = new MongoClient(uri);
 
