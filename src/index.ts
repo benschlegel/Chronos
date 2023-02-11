@@ -36,6 +36,7 @@ client.once(Events.ClientReady, c => {
 });
 
 // TODO: rename reminder attributes
+// TODO: sekunden runden
 
 function sendReminders() {
 	console.log('sending reminder...');

@@ -49,10 +49,12 @@ export async function addReceiverToReminder(_id: string, receiverId: string) {
 	const database = dbClient.db(dbName);
 	const reminderCollection = database.collection<CreateReminder>(collectionName);
 	// Find reminder by id and add receiver
+	// Also switch sendInOriginalChannel to true as a default value, if there are multiple receivers
 	await reminderCollection.findOneAndUpdate(
 		{ _id: _id },
 		{
 			$addToSet: { receiverIds: receiverId },
+			$set: { sendInOriginalChannel: true },
 		});
 }
 
