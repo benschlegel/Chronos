@@ -23,19 +23,26 @@ export async function deleteOldReminders() {
 	const database = dbClient.db(dbName);
 	// Specifying a Schema is optional, but it enables type hints on
 	// finds and inserts
-	const choiceCollection = database.collection<CreateReminder>(collectionName);
-	choiceCollection.deleteMany({ isComplete: true });
+	const reminderCollection = database.collection<CreateReminder>(collectionName);
+	reminderCollection.deleteMany({ isComplete: true });
 }
 
 export async function findDueReminders() {
-	console.log('searching for reminders...');
 	// Get current timestamp
 	const now = new Date();
 
 	const database = dbClient.db(dbName);
-	const choiceCollection = database.collection<CreateChoice>(collectionName);
-	const choices = await choiceCollection.find({ reminderDate: { $lte: now }, isComplete: false }).toArray();
-	return choices;
+	const reminderCollection = database.collection<CreateReminder>(collectionName);
+	return await reminderCollection.find({ reminderDate: { $lte: now }, isComplete: false }).toArray();
+}
+
+export async function setRemindersDone(ids: string[]) {
+	const database = dbClient.db(dbName);
+	const reminderCollection = database.collection<CreateReminder>(collectionName);
+	await reminderCollection.updateMany(
+		{ _id: { $in: ids } },
+		{ $set: { isComplete: true } },
+	);
 }
 
 export async function addChoice(choice: Choice) {

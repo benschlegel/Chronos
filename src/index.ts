@@ -4,7 +4,7 @@ import { ButtonCustomID, ModalCustomID, SlashCommand } from './types';
 import { readdirSync } from 'fs';
 import { join } from 'path';
 import { Choice, CreateReminder } from './utils/DBTypes';
-import { addChoice, clearChoices, findDueReminders, getChoices, getFullChoice, setChoice } from './utils/databaseAcces';
+import { addChoice, clearChoices, findDueReminders, getChoices, getFullChoice, setChoice, setRemindersDone } from './utils/databaseAcces';
 import { getEmojiFromIndexWithChoice, randomIntFromInterval } from './functions';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -16,14 +16,14 @@ const currSeconds = new Date().getSeconds();
 
 // 60 - currSeconds to get seconds until full minute
 // multiply by 1000 to get ms and add 1000ms to make filtering db easier
-const timeout = ((60 - currSeconds) * 1000) + 1000;
-// const timeout = 1000;
+// const timeout = ((60 - currSeconds) * 1000) + 1000;
+const timeout = 1000;
 console.log('waiting for: ' + timeout);
 
 setTimeout(() => {
 	// Trigger all reminders that are due
 	console.log('triggering timeout');
-	setInterval(sendReminders, (60 * 1000));
+	setInterval(sendReminders, (30 * 1000));
 }, timeout);
 
 // Create a new client instance
@@ -35,10 +35,19 @@ client.once(Events.ClientReady, c => {
 	console.log(`Ready! Logged in as ${c.user.tag}`);
 });
 
+// TODO: rename reminder attributes
+
 function sendReminders() {
 	console.log('sending reminder...');
 	findDueReminders().then((reminders) => {
 		console.log('all due reminders: ', reminders);
+		const reminderIds = reminders.map(reminder => reminder._id);
+		for (const reminder of reminders) {
+			for (const receiverId of reminder.receiverIds) {
+				client.users.send(receiverId, 'calling you about your extended car warranty: "' + reminder.reminderContent + '"');
+			}
+			setRemindersDone(reminderIds);
+		}
 	});
 
 }
