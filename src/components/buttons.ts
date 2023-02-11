@@ -12,13 +12,15 @@ export const buttonRow1 = new ActionRowBuilder()
 	.addComponents(
 		new ButtonBuilder()
 			.setCustomId(addRemindeeID)
-			.setLabel('📅 Remind me as well')
+			.setEmoji('📅')
+			.setLabel('Remind me as well')
 			.setStyle(ButtonStyle.Primary),
 	)
 	.addComponents(
 		new ButtonBuilder()
 			.setCustomId(editReminderID)
-			.setLabel('✏️ Edit reminder')
+			.setEmoji('✏️')
+			.setLabel('Edit reminder')
 			.setStyle(ButtonStyle.Secondary),
 	);
 
@@ -26,6 +28,7 @@ export const buttonRow2 = new ActionRowBuilder()
 	.addComponents(
 		new ButtonBuilder()
 			.setCustomId(cancelReminderID)
-			.setLabel('❌ Delete reminder')
+			.setEmoji('🗑️')
+			.setLabel('Delete reminder')
 			.setStyle(ButtonStyle.Danger),
 	);
