@@ -3,9 +3,8 @@ import { ActionRowBuilder, APIEmbed, APIEmbedField, Client, Collection, EmbedBui
 import { ButtonCustomID, ModalCustomID, SlashCommand } from './types';
 import { readdirSync } from 'fs';
 import { join } from 'path';
-import { Choice, CreateReminder } from './utils/DBTypes';
-import { addChoice, addReceiverToReminder, clearChoices, findDueReminders, getChoices, getFullChoice, isUserReminderOwner, setChoice, setRemindersDone } from './utils/databaseAcces';
-import { getEmojiFromIndexWithChoice, randomIntFromInterval } from './functions';
+import { CreateReminder } from './utils/DBTypes';
+import { addReceiverToReminder, findDueReminders, isUserReminderOwner, setRemindersDone } from './utils/databaseAcces';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
@@ -16,14 +15,14 @@ const currSeconds = new Date().getSeconds();
 
 // 60 - currSeconds to get seconds until full minute
 // multiply by 1000 to get ms and add 1000ms to make filtering db easier
-// const timeout = ((60 - currSeconds) * 1000) + 1000;
-const timeout = 1000;
+const timeout = ((60 - currSeconds) * 1000) + 1000;
+// const timeout = 1000;
 console.log('waiting for: ' + timeout);
 
 setTimeout(() => {
 	// Trigger all reminders that are due
 	console.log('triggering timeout');
-	setInterval(sendReminders, (30 * 1000));
+	setInterval(sendReminders, (60 * 1000));
 }, timeout);
 
 // Create a new client instance
@@ -33,10 +32,12 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 // We use 'c' for the event parameter to keep it separate from the already defined 'client'
 client.once(Events.ClientReady, c => {
 	console.log(`Ready! Logged in as ${c.user.tag}`);
+	client.user?.setActivity('/remindme');
 });
 
 // TODO: rename reminder attributes
 // TODO: sekunden runden
+// TODO: on full day,
 
 function sendReminders() {
 	console.log('sending reminder...');
@@ -79,33 +80,7 @@ readdirSync(handlersDir).forEach(handler => {
 
 client.on('interactionCreate', async interaction => {
 	if (interaction.isButton()) {
-		if (interaction.customId === 'add-text-choice' as ButtonCustomID) {
-			// Database vars
-			const messageId = interaction.message?.id as string;
-			const fullChoice = await getFullChoice(messageId);
-
-			// Dont reroll choice if already complete
-			if (fullChoice?.isComplete === true) {
-				await interaction.reply({ content: ':warning: Choice has already been decided, start a new one to add choices.\n:x: Did not complete action.', ephemeral: true });
-				return;
-			}
-			const modal = new ModalBuilder()
-				.setCustomId('text-option-modal' as ModalCustomID)
-				.setTitle('Add new choice...')
-				.addComponents([
-					new ActionRowBuilder<ModalActionRowComponentBuilder>().addComponents(
-						new TextInputBuilder()
-							.setCustomId('verification-input')
-							.setLabel('Choice:')
-							.setStyle(TextInputStyle.Short)
-							.setPlaceholder('New choice...')
-							.setValue('')
-							.setRequired(true),
-					),
-				]);
-
-			await interaction.showModal(modal);
-		} else if (interaction.customId === 'add-remindee' as ButtonCustomID) {
+		if (interaction.customId === 'add-remindee' as ButtonCustomID) {
 			// Database access
 			const messageId = interaction.message?.id as string;
 			const userId = interaction.user.id;
@@ -139,46 +114,7 @@ client.on('interactionCreate', async interaction => {
 	// Gets executed after modal submit
 	if (interaction.type === InteractionType.ModalSubmit) {
 		if (interaction.customId === 'text-option-modal' as ModalCustomID) {
-			// Response from modal input field
-			const response = interaction.fields.getTextInputValue('verification-input');
-
-			// Database access
-			const messageId = interaction.message?.id as string;
-			const newChoice: Choice = { updateId: messageId, name: response };
-			await addChoice(newChoice);
-			const choices = await getChoices(messageId) as string[];
-			const fullChoice = await getFullChoice(messageId);
-			const choiceTitle = 'test';
-			// Fill in static fields
-			const newFields: APIEmbedField[] = [
-				{ name: '\u200B', value: '\u200B' },
-				{ name: '📊 Prompt', value: choiceTitle },
-				{ name: '\u200B', value: '\u200B' },
-			];
-
-			// Add choices
-			for (let i = 0; i < choices.length; i++) {
-				newFields.push({ name: getEmojiFromIndexWithChoice(i, choices[i]) + ' Choice', value: choices[i] });
-			}
-
-			// Get old embed
-			const receivedEmbed = interaction.message?.embeds[0] as APIEmbed | JSONEncodable<APIEmbed>;
-			const choiceEmbed = EmbedBuilder.from(receivedEmbed)
-				.setDescription('*⚡ click "Make choice" button to start decision*')
-				.setFields([])
-				.addFields(
-					newFields,
-				);
-
-			// Edit original message
-			interaction.message?.edit({
-				embeds: [
-					choiceEmbed,
-				],
-			});
-
-			// Modal doesnt close unless defer update gets called
-			interaction.deferUpdate();
+			//
 		}
 	}
 	if (!interaction.isCommand()) return;

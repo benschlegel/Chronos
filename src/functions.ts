@@ -82,6 +82,16 @@ export function getEmojiFromIndexWithChoice(index: number, choice?: string): str
 	return getEmojiFromIndex(index);
 }
 
+export function getReminderHeaderText(userId: string, sendInOriginalChannel: boolean) {
+	let headerText = `⚡ <@${userId}> started this reminder.\n`;
+	if (sendInOriginalChannel) {
+		headerText += '✉️ This reminder will be delivered via DM.';
+	} else {
+		headerText += '✉️ This reminder will be delivered in this channel.';
+	}
+	return headerText;
+}
+
 export function randomIntFromInterval(min: number, max: number) { // min and max included
 	return Math.floor(Math.random() * (max - min + 1) + min);
 }

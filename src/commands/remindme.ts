@@ -5,6 +5,7 @@ import { SlashCommand } from '../types';
 import * as chrono from 'chrono-node';
 import { createReminder } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
+import { getReminderHeaderText } from '../functions';
 
 
 // Name of options
@@ -49,13 +50,14 @@ const command : SlashCommand = {
 
 		const reminderDate = chronoResult[0].date();
 
+		// TODO: maybe use different rounding method in the future
+		reminderDate.setSeconds(0);
+
 		// Get date text (e.g. "in 2 hours" and remove it from original promt), then trim trailing/leading whitespace
 		const dateText = chronoResult[0].text;
 		const reminderContent = reminder.replace(dateText, '').trim();
 
 		console.log('Reminder: ', chronoResult);
-		console.log('reminder on: ' + reminderDate.toLocaleString());
-		console.log('reminder about: "' + reminderContent + '"');
 
 		const choiceEmbed = EmbedBuilder.from(OriginalPollEmbed)
 			.addFields(
@@ -66,7 +68,7 @@ const command : SlashCommand = {
 		;
 
 		const message = await interaction.reply({
-			content: `⚡ <@${commandUserId}> started this reminder.`,
+			content: getReminderHeaderText(commandUserId, false),
 			embeds: [
 				choiceEmbed,
 			],
