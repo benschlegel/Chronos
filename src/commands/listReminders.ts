@@ -34,7 +34,7 @@ const command : SlashCommand = {
 
 			// Add reminder entries
 			for (let i = 0; i < reminders.length; i++) {
-				const value = '`' + reminders[i].reminderContent + '`\n' + '*' + reminders[i].reminderDate.toLocaleString() + '*';
+				const value = '`' + reminders[i].reminderContent + '`\n' + '*' + reminders[i].reminderDate.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) + '*';
 				fields.push({ name: getEmojiFromIndex(i) + ' Reminder', value: value });
 				fields.push({ name: '\u200B', value: '\u200B' });
 			}

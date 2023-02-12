@@ -67,7 +67,7 @@ function sendReminder(reminder: CreateReminder) {
 		.addFields(
 			{ name: '⌛ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
 			{ name: '\u200B', value: '\u200B' },
-			{ name:  'On', value: '📅 ' + reminder.reminderDate.toLocaleString() },
+			{ name:  'On', value: '📅 ' + reminder.reminderDate.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
 		).setTimestamp(new Date());
 
 	// Check if bot should send dm or in original channel
