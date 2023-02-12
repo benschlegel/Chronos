@@ -10,6 +10,8 @@ import { getReminderHeaderText } from '../functions';
 
 // Name of options
 const optionTitle = 'reminder';
+const optionMention = 'mention';
+const optionDelivery = 'deliver-in-dm';
 
 const command : SlashCommand = {
 	command: new SlashCommandBuilder()
@@ -22,15 +24,19 @@ const command : SlashCommand = {
 				.setRequired(true))
 		.addMentionableOption(option =>
 			option
-				.setName('mention')
-				.setDescription('Testing mention')
+				.setName(optionMention)
+				.setDescription('Add additional mention for this reminder (works for users and roles)')
 				.setRequired(false)),
+	// .addBooleanOption(option =>
+	// 	option
+	// 		.setName(optionDelivery)
+	// 		.setDescription('Where to send reminder (true: sends reminder in DM, false: in channel where command was executed)')
+	// 		.setRequired(false)),
+
 	async execute(interaction: any) {
 		const reminder = interaction.options.get(optionTitle)?.value as string;
+		const mention = interaction.options.get(optionMention)?.value;
 		const commandUserId = interaction.user.id;
-		const channelId = interaction.channelId;
-		console.log('User timezone: ' + new Date(interaction.createdTimestamp));
-		console.log('channelId: ' + channelId);
 
 		const chronoResult = chrono.parse(reminder);
 
@@ -60,7 +66,6 @@ const command : SlashCommand = {
 		;
 
 		try {
-
 			const message = await interaction.reply({
 				content: getReminderHeaderText(commandUserId, false),
 				embeds: [
@@ -79,6 +84,12 @@ const command : SlashCommand = {
 				sendInOriginalChannel: false,
 				isComplete: false,
 			};
+
+			// Set optional mention if exists
+			if (mention) {
+				newReminder.mention = mention;
+				newReminder.sendInOriginalChannel = true;
+			}
 			await createReminder(newReminder);
 		} catch (err) {
 			console.log(err);

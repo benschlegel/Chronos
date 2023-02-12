@@ -71,7 +71,17 @@ function sendReminder(reminder: CreateReminder) {
 		for (const receiverId of reminder.receiverIds) {
 			discordTags.push('<@' + receiverId + '>');
 		}
+
 		const channel = client.channels.cache.get(reminder.channelId) as TextChannel;
+
+		if (reminder.mention) {
+			const role = channel.guild.roles.cache.get(reminder.mention);
+			if (role) {
+				discordTags.push('<@&' + role + '>');
+			} else {
+				discordTags.push('<@' + reminder.mention + '>');
+			}
+		}
 
 		const text = discordTags.join('\n');
 
@@ -117,7 +127,6 @@ client.on('interactionCreate', async interaction => {
 			// Database access
 			const messageId = interaction.message?.id as string;
 			const userId = interaction.user.id;
-
 			// Add to db
 			await addReceiverToReminder(messageId, userId);
 			// Reply to user

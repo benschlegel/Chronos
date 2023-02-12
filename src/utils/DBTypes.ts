@@ -8,4 +8,5 @@ export interface CreateReminder {
   reminderDate: Date;
   isComplete: boolean;
   description?: string;
+  mention?: string;
 }
