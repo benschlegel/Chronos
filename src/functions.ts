@@ -85,9 +85,9 @@ export function getEmojiFromIndexWithChoice(index: number, choice?: string): str
 export function getReminderHeaderText(userId: string, sendInOriginalChannel: boolean) {
 	let headerText = `⚡ <@${userId}> started this reminder.\n`;
 	if (sendInOriginalChannel) {
-		headerText += '✉️ This reminder will be delivered via DM.';
-	} else {
 		headerText += '✉️ This reminder will be delivered in this channel.';
+	} else {
+		headerText += '✉️ This reminder will be delivered via DM.';
 	}
 	return headerText;
 }

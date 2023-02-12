@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, ModalActionRowComponentBuilder } from 'discord.js';
 import { buttonRow1, buttonRow2 } from '../components/buttons';
-import { OriginalPollEmbed } from '../components/embeds';
+import { OriginalReminderEmbed } from '../components/embeds';
 import { SlashCommand } from '../types';
 import * as chrono from 'chrono-node';
 import { createReminder } from '../utils/databaseAcces';
@@ -10,14 +10,6 @@ import { getReminderHeaderText } from '../functions';
 
 // Name of options
 const optionTitle = 'reminder';
-
-/*
-.addStringOption(option =>
-			option
-				.setName('time')
-				.setDescription('When to remind you about (e.g. "in 2 hours", "on friday", etc)')
-				.setRequired(true))
-*/
 
 const command : SlashCommand = {
 	command: new SlashCommandBuilder()
@@ -59,33 +51,39 @@ const command : SlashCommand = {
 
 		console.log('Reminder: ', chronoResult);
 
-		const choiceEmbed = EmbedBuilder.from(OriginalPollEmbed)
+		// ⌛
+		const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
 			.addFields(
-				{ name: '🛎️ Reminder:', value: reminderContent ?? 'no name provided' },
+				{ name: '⏳ Reminder:', value: reminderContent ?? 'no name provided' },
 				{ name: '\u200B', value: '\u200B' },
 				{ name:  'On', value: '📅 ' + reminderDate.toLocaleString() })
 			.setTimestamp(new Date())
 		;
 
-		const message = await interaction.reply({
-			content: getReminderHeaderText(commandUserId, false),
-			embeds: [
-				choiceEmbed,
-			],
-			components: [buttonRow1, buttonRow2],
-			fetchReply: true,
-		});
+		try {
 
-		const newReminder: CreateReminder = {
-			_id: message.id,
-			channelId: message.channelId,
-			receiverIds: [commandUserId],
-			reminderContent: reminderContent,
-			reminderDate: reminderDate,
-			sendInOriginalChannel: false,
-			isComplete: false,
-		};
-		await createReminder(newReminder);
+			const message = await interaction.reply({
+				content: getReminderHeaderText(commandUserId, false),
+				embeds: [
+					reminderEmbed,
+				],
+				components: [buttonRow1, buttonRow2],
+				fetchReply: true,
+			});
+
+			const newReminder: CreateReminder = {
+				_id: message.id,
+				channelId: message.channelId,
+				receiverIds: [commandUserId],
+				reminderContent: reminderContent,
+				reminderDate: reminderDate,
+				sendInOriginalChannel: false,
+				isComplete: false,
+			};
+			await createReminder(newReminder);
+		} catch (err) {
+			console.log(err);
+		}
 	},
 };
 

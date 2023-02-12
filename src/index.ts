@@ -4,7 +4,8 @@ import { ButtonCustomID, ModalCustomID, SlashCommand } from './types';
 import { readdirSync } from 'fs';
 import { join } from 'path';
 import { CreateReminder } from './utils/DBTypes';
-import { addReceiverToReminder, findDueReminders, isUserReminderOwner, setRemindersDone } from './utils/databaseAcces';
+import { addReceiverToReminder, deleteOldReminders, findAndToggleDelivery, findDueReminders, isUserReminderOwner, setRemindersDone } from './utils/databaseAcces';
+import { getReminderHeaderText } from './functions';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
@@ -16,13 +17,15 @@ const currSeconds = new Date().getSeconds();
 // 60 - currSeconds to get seconds until full minute
 // multiply by 1000 to get ms and add 1000ms to make filtering db easier
 const timeout = ((60 - currSeconds) * 1000) + 1000;
+const interval = 60 * 1000;
+// const interval = 20 * 1000;
 // const timeout = 1000;
 console.log('waiting for: ' + timeout);
 
 setTimeout(() => {
 	// Trigger all reminders that are due
 	console.log('triggering timeout');
-	setInterval(sendReminders, (60 * 1000));
+	setInterval(sendReminders, interval);
 }, timeout);
 
 // Create a new client instance
@@ -36,10 +39,10 @@ client.once(Events.ClientReady, c => {
 });
 
 // TODO: rename reminder attributes
-// TODO: sekunden runden
 // TODO: on full day,
 
 function sendReminders() {
+	// deleteOldReminders();
 	console.log('sending reminder...');
 	findDueReminders().then((reminders) => {
 		console.log('all due reminders: ', reminders);
@@ -92,6 +95,21 @@ client.on('interactionCreate', async interaction => {
 		} else if (interaction.customId === 'edit-reminder' as ButtonCustomID) {
 			// Database access
 			const messageId = interaction.message?.id as string;
+		} else if (interaction.customId === 'toggle-delivery' as ButtonCustomID) {
+			const messageId = interaction.message?.id as string;
+			const userId = interaction.user.id;
+
+			// Check permissions
+			const isOwner = await isUserReminderOwner(messageId, userId);
+			if (!isOwner) {
+				interaction.reply({ content: ':x: You are not the owner of the reminder, did not delete.', ephemeral: true });
+				return;
+			}
+
+			const sendInOriginalChannel = await findAndToggleDelivery(messageId);
+
+			interaction.message.edit({ content: getReminderHeaderText(userId, sendInOriginalChannel) });
+			interaction.deferUpdate();
 		} else if (interaction.customId === 'cancel-reminder' as ButtonCustomID) {
 			const messageId = interaction.message?.id as string;
 			const userId = interaction.user.id;

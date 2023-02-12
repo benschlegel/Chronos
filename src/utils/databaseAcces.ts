@@ -7,8 +7,10 @@ const process = require('process');
 const uri = process.env['MONGO_URI'];
 const dbName = 'Chronos';
 const collectionName = 'reminders';
+
 // Use connect method to connect to the server
 const dbClient = new MongoClient(uri);
+
 const database = dbClient.db(dbName);
 const reminderCollection = database.collection<CreateReminder>(collectionName);
 
@@ -53,4 +55,21 @@ export async function addReceiverToReminder(_id: string, receiverId: string) {
 			$addToSet: { receiverIds: receiverId },
 			$set: { sendInOriginalChannel: true },
 		});
+}
+
+/**
+ * Finds a document by id and updates the 'sendInOriginalChannel' attribute
+ * e.g. {sendInOriginalChannel: true} => {sendInOriginalChannel: false}
+ * @param id id of the document to toggle
+ * @return returns the new value of 'sendInOriginalChannel'
+ */
+export async function findAndToggleDelivery(id: string) {
+	const doc = await reminderCollection.findOne({ _id: id });
+	const oldBool = doc?.sendInOriginalChannel;
+
+	await reminderCollection.updateOne(
+		{ _id: id },
+		{ $set: { sendInOriginalChannel: !oldBool } },
+	);
+	return !oldBool;
 }

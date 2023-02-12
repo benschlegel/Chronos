@@ -8,6 +8,7 @@ import { ButtonCustomID } from 'src/types';
 const addRemindeeID: ButtonCustomID = 'add-remindee';
 const editReminderID: ButtonCustomID = 'edit-reminder';
 const cancelReminderID: ButtonCustomID = 'cancel-reminder';
+const toggleDeliveryID: ButtonCustomID = 'toggle-delivery';
 export const buttonRow1 = new ActionRowBuilder()
 	.addComponents(
 		new ButtonBuilder()
@@ -21,6 +22,13 @@ export const buttonRow1 = new ActionRowBuilder()
 			.setCustomId(editReminderID)
 			.setEmoji('✏️')
 			.setLabel('Edit reminder')
+			.setStyle(ButtonStyle.Secondary),
+	)
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(toggleDeliveryID)
+			.setEmoji('✉️')
+			.setLabel('Toggle delivery')
 			.setStyle(ButtonStyle.Secondary),
 	);
 
