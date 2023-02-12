@@ -1,9 +1,9 @@
-import { APIEmbedField, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
+import { EmbedBuilder, SlashCommandBuilder } from 'discord.js';
 import { getAllUserReminders } from '../utils/databaseAcces';
 import { buttonRow1, buttonRow2 } from '../components/buttons';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { SlashCommand } from '../types';
-import { formattedDateTimeDifference, getEmojiFromIndex } from '../functions';
+import { formattedDateTimeDifference, getReminderHeaderText } from '../functions';
 
 
 // Name of options
@@ -28,13 +28,10 @@ const command : SlashCommand = {
 
 			// User facing indizes start at 1, substract one to get array index
 			const index = (interaction.options.get(optionIndexTitle)?.value as number) - 1;
-			console.log('showing index: ' + index);
 			// Get all reminders
 			const reminders = await getAllUserReminders(commandUserId);
 			if (index > reminders.length - 1) {
-				// TODO: show user error message
-				// TODO: investigate message id error when using buttons
-				console.error('invalid index');
+				await interaction.reply({ content: ':x: Couldn\'t find a reminder with this index', ephemeral: true });
 				return;
 			}
 
@@ -55,10 +52,11 @@ const command : SlashCommand = {
 		;
 
 			const message = await interaction.reply({
-				content: text,
+				content: getReminderHeaderText(selectedReminder.receiverIds[0], selectedReminder.sendInOriginalChannel),
 				embeds: [
 					reminderEmbed,
 				],
+				components: [buttonRow1, buttonRow2],
 				fetchReply: true,
 			});
 		} catch (err) {

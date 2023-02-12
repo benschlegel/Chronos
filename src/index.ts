@@ -181,7 +181,12 @@ async function addRemindee(interaction: ButtonInteraction<CacheType>) {
 }
 
 async function toggleDelivery(interaction: ButtonInteraction<CacheType>) {
-	const messageId = interaction.message?.id as string;
+	const receivedEmbed = interaction.message.embeds[0];
+	const embed = EmbedBuilder.from(receivedEmbed);
+	let messageId = interaction.message?.id as string;
+	if (embed.data.footer?.text) {
+		messageId = embed.data.footer.text;
+	}
 	const userId = interaction.user.id;
 
 	// Check permissions
@@ -193,12 +198,18 @@ async function toggleDelivery(interaction: ButtonInteraction<CacheType>) {
 
 	const sendInOriginalChannel = await findAndToggleDelivery(messageId);
 
-	interaction.message.edit({ content: getReminderHeaderText(userId, sendInOriginalChannel) });
+	interaction.message.edit({ content: getReminderHeaderText(userId, sendInOriginalChannel), allowedMentions: { users: [] } });
 	interaction.deferUpdate();
 }
 
 async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
-	const messageId = interaction.message?.id as string;
+	const receivedEmbed = interaction.message.embeds[0];
+	const embed = EmbedBuilder.from(receivedEmbed);
+
+	let messageId = interaction.message?.id as string;
+	if (embed.data.footer?.text) {
+		messageId = embed.data.footer.text;
+	}
 	const userId = interaction.user.id;
 
 	// Check permissions
@@ -231,12 +242,20 @@ async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
 		)
 		.setTimestamp(new Date());
 
-	interaction.message.edit({ embeds: [reminderEmbed], components: [] });
+	interaction.message.edit({ embeds: [reminderEmbed], components: [], allowedMentions: { users: [] } });
 	interaction.deferUpdate();
 }
 
 async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
-	const messageId = interaction.message?.id as string;
+	const receivedEmbed = interaction.message.embeds[0];
+	const embed = EmbedBuilder.from(receivedEmbed);
+
+	let messageId = interaction.message?.id as string;
+	let isOriginalMessage = true;
+	if (embed.data.footer?.text) {
+		messageId = embed.data.footer.text;
+		isOriginalMessage = false;
+	}
 	const userId = interaction.user.id;
 
 	const reminder = await findReminderById(messageId);
@@ -257,6 +276,10 @@ async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
 		)
 		.setTimestamp(new Date());
 
-	interaction.message.edit({ embeds: [reminderEmbed] });
+	if (!isOriginalMessage) {
+		reminderEmbed.setFooter({ text: messageId	 });
+	}
+
+	interaction.message.edit({ embeds: [reminderEmbed], allowedMentions: { users: [] } });
 	interaction.deferUpdate();
 }
