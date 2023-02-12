@@ -20,7 +20,6 @@ export async function createReminder(reminder: CreateReminder): Promise<string> 
 }
 
 export async function deleteOldReminders() {
-	console.log('deleting reminders...');
 	reminderCollection.deleteMany({ isComplete: true });
 }
 

@@ -29,7 +29,7 @@ setTimeout(() => {
 	setInterval(sendReminders, interval);
 }, timeout);
 
-// setInterval(logTest, 120 * 1000);
+setInterval(deleteReminders, 60 * 10 * 1000);
 
 // Create a new client instance
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers] });
@@ -44,12 +44,12 @@ client.once(Events.ClientReady, c => {
 // TODO: rename reminder attributes
 // TODO: on full day,
 
-function logTest() {
-	console.log('INTERVAL');
+function deleteReminders() {
+	console.log('deleting old reminders...');
+	deleteOldReminders();
 }
 
 function sendReminders() {
-	deleteOldReminders();
 	console.log('sending reminder...');
 	findDueReminders().then((reminders) => {
 		console.log('all due reminders: ', reminders);
