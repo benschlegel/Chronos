@@ -89,7 +89,78 @@ export function getReminderHeaderText(userId: string, sendInOriginalChannel: boo
 	} else {
 		headerText += '✉️ This reminder will be delivered via DM.';
 	}
+	headerText += '\n🔄 This button will update remaining time.';
 	return headerText;
+}
+
+/**
+ * Calculates the time difference between now and the date parameter.
+ * @param date date to calculate the time difference to
+ * @returns formatted time difference (e.g. 2h30m)
+ */
+export function formattedDateTimeDifference(date: Date) {
+	const now = new Date();
+	let difference = date.getTime() - now.getTime();
+
+	// fix time difference when not displaying seconds
+	// e.g. time between 18:13:02 and 18:17:00 should be 4m, not 3m
+	const seconds = msToSeconds(difference);
+
+	if (seconds > 0) {
+		// add remaining seconds to get to full minute
+		difference += ((60 - seconds) * 1000);
+	}
+
+	// Return formatted string
+	return msToMHDMY(difference);
+}
+
+function msToSeconds(ms: number) {
+	return Math.floor(ms / 1000) % 60;
+}
+
+/**
+ *
+ * @param ms ms to be converted
+ * @returns formated time (e.g. 2d3h30m), skips values if 0
+ */
+function msToMHDMY(ms: number) {
+	let month,
+		day,
+		hour,
+		minute,
+		second;
+
+	second = Math.floor(ms / 1000);
+	minute = Math.floor(second / 60);
+	second = second % 60;
+	hour = Math.floor(minute / 60);
+	minute = minute % 60;
+	day = Math.floor(hour / 24);
+	hour = hour % 24;
+	month = Math.floor(day / 30);
+	day = day % 30;
+	const year = Math.floor(month / 12);
+	month = month % 12;
+
+	let output = '';
+	if (year > 0) {
+		output += year + 'y';
+	}
+	if (month > 0) {
+		output += month + 'M';
+	}
+	if (day > 0) {
+		output += day + 'd';
+	}
+	if (hour > 0) {
+		output += hour + 'h';
+	}
+	if (!(month > 0) && minute !== 0) {
+		output += minute + 'm';
+	}
+	return output;
+
 }
 
 export function randomIntFromInterval(min: number, max: number) { // min and max included

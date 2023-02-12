@@ -4,8 +4,8 @@ import { ButtonCustomID, ModalCustomID, SlashCommand } from './types';
 import { readdirSync } from 'fs';
 import { join } from 'path';
 import { CreateReminder } from './utils/DBTypes';
-import { addReceiverToReminder, deleteOldReminders, findAndToggleDelivery, findDueReminders, isUserReminderOwner, setRemindersDone } from './utils/databaseAcces';
-import { getReminderHeaderText } from './functions';
+import { addReceiverToReminder, deleteOldReminders, findAndToggleDelivery, findDueReminders, findReminderById, getReminderDate, isUserReminderOwner, setRemindersDone } from './utils/databaseAcces';
+import { formattedDateTimeDifference, getReminderHeaderText } from './functions';
 import { OriginalReminderEmbed } from './components/embeds';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -171,6 +171,30 @@ client.on('interactionCreate', async interaction => {
 			// Reply to user
 			await interaction.reply({ content: ':white_check_mark: Successfully deleted reminder', ephemeral: true });
 			// TODO: edit embed
+		} else if (interaction.customId === 'refresh-reminder' as ButtonCustomID) {
+			const messageId = interaction.message?.id as string;
+			const userId = interaction.user.id;
+
+			const reminder = await findReminderById(messageId);
+			if (!reminder) {
+				console.error('no reminder found.');
+				return;
+			}
+			const date = reminder.reminderDate;
+
+			const time = formattedDateTimeDifference(date);
+
+			const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
+				.addFields(
+					{ name: '⏳ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
+					{ name: '\u200B', value: '\u200B' },
+					{ name:  'On', value: '📅 ' + date.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
+					{ name: 'In', value: '🗓️ ' + time },
+				)
+				.setTimestamp(new Date());
+
+			interaction.message.edit({ embeds: [reminderEmbed] });
+			interaction.deferUpdate();
 		}
 	}
 

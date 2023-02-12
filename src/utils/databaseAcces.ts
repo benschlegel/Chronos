@@ -30,6 +30,10 @@ export async function findDueReminders() {
 	return await reminderCollection.find({ reminderDate: { $lte: now }, isComplete: false }).toArray();
 }
 
+export async function findReminderById(id: string) {
+	return await reminderCollection.findOne({ _id: id });
+}
+
 export async function setRemindersDone(ids: string[]) {
 	await reminderCollection.updateMany(
 		{ _id: { $in: ids } },
@@ -84,4 +88,17 @@ export async function getAllUserReminders(id: string) {
 		{ receiverIds: id, isComplete: false },
 		{ sort: { reminderDate: 'asc' } },
 	).toArray();
+}
+
+/**
+ * Returns only the reminderDate field of a document by id
+ * @param id the id of the document
+ * @returns the corresponding reminderDate
+ */
+export async function getReminderDate(id: string) {
+	const collection = await reminderCollection.findOne(
+		{ _id: id },
+		{ projection: { reminderDate: 1, _id: 0 } },
+	);
+	return collection?.reminderDate;
 }

@@ -9,6 +9,7 @@ const addRemindeeID: ButtonCustomID = 'add-remindee';
 const editReminderID: ButtonCustomID = 'edit-reminder';
 const cancelReminderID: ButtonCustomID = 'cancel-reminder';
 const toggleDeliveryID: ButtonCustomID = 'toggle-delivery';
+const refreshReminderID: ButtonCustomID = 'refresh-reminder';
 export const buttonRow1 = new ActionRowBuilder()
 	.addComponents(
 		new ButtonBuilder()
@@ -39,4 +40,10 @@ export const buttonRow2 = new ActionRowBuilder()
 			.setEmoji('🗑️')
 			.setLabel('Delete reminder')
 			.setStyle(ButtonStyle.Danger),
+	)
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(refreshReminderID)
+			.setEmoji('🔄')
+			.setStyle(ButtonStyle.Secondary),
 	);
