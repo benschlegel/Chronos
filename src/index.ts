@@ -167,9 +167,30 @@ client.on('interactionCreate', async interaction => {
 			}
 
 			// Clear to db
+			// TODO: update and get in same db call
 			await setRemindersDone([messageId]);
-			// Reply to user
-			await interaction.reply({ content: ':white_check_mark: Successfully deleted reminder', ephemeral: true });
+
+			const reminder = await findReminderById(messageId);
+			if (!reminder) {
+				console.error('no reminder found.');
+				return;
+			}
+			const date = reminder.reminderDate;
+
+			// Edit embed
+			const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
+				.addFields(
+					{ name: '⏳ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
+					{ name: '\u200B', value: '\u200B' },
+					{ name:  'On', value: '📅 ' + date.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
+					{ name: '\u200B', value: '\u200B' },
+					{ name: 'Canceled', value: '❌ This reminder has been canceled' },
+
+				)
+				.setTimestamp(new Date());
+
+			interaction.message.edit({ embeds: [reminderEmbed], components: [] });
+			interaction.deferUpdate();
 			// TODO: edit embed
 		} else if (interaction.customId === 'refresh-reminder' as ButtonCustomID) {
 			const messageId = interaction.message?.id as string;
