@@ -51,7 +51,6 @@ const command : SlashCommand = {
 
 		console.log('Reminder: ', chronoResult);
 
-		// ⌛
 		const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
 			.addFields(
 				{ name: '⏳ Reminder:', value: reminderContent ?? 'no name provided' },

@@ -6,6 +6,7 @@ import { join } from 'path';
 import { CreateReminder } from './utils/DBTypes';
 import { addReceiverToReminder, deleteOldReminders, findAndToggleDelivery, findDueReminders, isUserReminderOwner, setRemindersDone } from './utils/databaseAcces';
 import { getReminderHeaderText } from './functions';
+import { OriginalReminderEmbed } from './components/embeds';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
@@ -55,6 +56,14 @@ function sendReminders() {
 }
 
 function sendReminder(reminder: CreateReminder) {
+	// Create embed
+	const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
+		.addFields(
+			{ name: '⌛ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
+			{ name: '\u200B', value: '\u200B' },
+			{ name:  'On', value: '📅 ' + reminder.reminderDate.toLocaleString() },
+		).setTimestamp(new Date());
+
 	// Check if bot should send dm or in original channel
 	if (reminder.sendInOriginalChannel) {
 		// Convert all ids to discord "@" tags to be used in the message later
@@ -63,10 +72,31 @@ function sendReminder(reminder: CreateReminder) {
 			discordTags.push('<@' + receiverId + '>');
 		}
 		const channel = client.channels.cache.get(reminder.channelId) as TextChannel;
-		channel.send('calling you about your extended car warranty: "' + reminder.reminderContent + '"\n\n' + discordTags.join('\n'));
+
+		const text = discordTags.join('\n');
+
+		// Send response
+		channel.send(
+			{ content: text,
+				embeds: [
+					reminderEmbed,
+				],
+			}).then(msg => {
+			// maybe add buttons to delete reminder
+		});
 	} else {
 		for (const receiverId of reminder.receiverIds) {
-			client.users.send(receiverId, 'calling you about your extended car warranty: "' + reminder.reminderContent + '"');
+			const text = 'Reminder: ';
+
+			// Send response
+			client.users.send(receiverId,
+				{ content: text,
+					embeds: [
+						reminderEmbed,
+					],
+				}).then(msg => {
+				// maybe add buttons to delete reminder
+			});
 		}
 	}
 }
