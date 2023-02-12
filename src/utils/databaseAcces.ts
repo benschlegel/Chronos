@@ -73,3 +73,15 @@ export async function findAndToggleDelivery(id: string) {
 	);
 	return !oldBool;
 }
+
+/**
+ * Gets all active reminders for a specified user
+ * @param id id of the user
+ * @return array of all found reminders for the specified user
+ */
+export async function getAllUserReminders(id: string) {
+	return await reminderCollection.find(
+		{ receiverIds: id, isComplete: false },
+		{ sort: { reminderDate: 'asc' } },
+	).toArray();
+}

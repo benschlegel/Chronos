@@ -29,6 +29,8 @@ setTimeout(() => {
 	setInterval(sendReminders, interval);
 }, timeout);
 
+// setInterval(logTest, 120 * 1000);
+
 // Create a new client instance
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers] });
 
@@ -41,6 +43,10 @@ client.once(Events.ClientReady, c => {
 
 // TODO: rename reminder attributes
 // TODO: on full day,
+
+function logTest() {
+	console.log('INTERVAL');
+}
 
 function sendReminders() {
 	// deleteOldReminders();
