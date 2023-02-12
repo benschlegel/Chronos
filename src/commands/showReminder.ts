@@ -1,0 +1,70 @@
+import { APIEmbedField, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
+import { getAllUserReminders } from '../utils/databaseAcces';
+import { buttonRow1, buttonRow2 } from '../components/buttons';
+import { OriginalReminderEmbed } from '../components/embeds';
+import { SlashCommand } from '../types';
+import { formattedDateTimeDifference, getEmojiFromIndex } from '../functions';
+
+
+// Name of options
+const commandTitle = 'show-reminder';
+const optionIndexTitle = 'index';
+
+const command : SlashCommand = {
+	command: new SlashCommandBuilder()
+		.setName(commandTitle)
+		.setDescription('Show a specific reminder by index (e.g. `show-reminder 3`, find index via `/list-reminders`).')
+		.addIntegerOption(option =>
+			option
+				.setName(optionIndexTitle)
+				.setDescription('What reminder to show (e.g. "3")')
+				.setMinValue(1)
+				.setRequired(true)),
+
+	async execute(interaction: any) {
+		//
+		try {
+			const commandUserId = interaction.user.id;
+
+			// User facing indizes start at 1, substract one to get array index
+			const index = (interaction.options.get(optionIndexTitle)?.value as number) - 1;
+			console.log('showing index: ' + index);
+			// Get all reminders
+			const reminders = await getAllUserReminders(commandUserId);
+			if (index > reminders.length - 1) {
+				// TODO: show user error message
+				// TODO: investigate message id error when using buttons
+				console.error('invalid index');
+				return;
+			}
+
+			const selectedReminder = reminders[index];
+
+			// Reply to command
+			const text = 'These are all your active reminders:';
+
+			const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
+				.addFields(
+					{ name: '⏳ Reminder:', value: selectedReminder.reminderContent ?? 'no name provided' },
+					{ name: '\u200B', value: '\u200B' },
+					{ name:  'On', value: '📅 ' + selectedReminder.reminderDate.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
+					{ name: 'In', value: '🗓️ ' + formattedDateTimeDifference(selectedReminder.reminderDate) },
+				)
+				.setTimestamp(new Date())
+				.setFooter({ text: selectedReminder._id })
+		;
+
+			const message = await interaction.reply({
+				content: text,
+				embeds: [
+					reminderEmbed,
+				],
+				fetchReply: true,
+			});
+		} catch (err) {
+			console.log(err);
+		}
+	},
+};
+
+export default command;

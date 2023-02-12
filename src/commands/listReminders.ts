@@ -21,8 +21,6 @@ const command : SlashCommand = {
 			// Get all reminders
 			const reminders = await getAllUserReminders(commandUserId);
 
-			console.log('all reminders: ', reminders);
-
 			// Reply to command
 			const text = 'These are all your active reminders:';
 
