@@ -47,7 +47,7 @@ const command : SlashCommand = {
 				.addFields(
 					{ name: '⏳ Reminder:', value: selectedReminder.reminderContent ?? 'no name provided' },
 					{ name: '\u200B', value: '\u200B' },
-					{ name:  'On', value: '📅 ' + selectedReminder.reminderDate.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
+					{ name:  'Date', value: '📅 ' + selectedReminder.reminderDate.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
 					{ name: 'In', value: '🗓️ ' + formattedDateTimeDifference(selectedReminder.reminderDate) },
 				)
 				.setTimestamp(new Date())

@@ -1,5 +1,5 @@
 // Require the necessary discord.js classes
-import { ActionRowBuilder, APIEmbed, APIEmbedField, Client, Collection, EmbedBuilder, Events, GatewayIntentBits, InteractionType, JSONEncodable, ModalActionRowComponentBuilder, ModalBuilder, TextChannel, TextInputBuilder, TextInputStyle } from 'discord.js';
+import { ActionRowBuilder, APIEmbed, APIEmbedField, ButtonInteraction, CacheType, Client, Collection, EmbedBuilder, Events, GatewayIntentBits, InteractionType, JSONEncodable, ModalActionRowComponentBuilder, ModalBuilder, TextChannel, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { ButtonCustomID, ModalCustomID, SlashCommand } from './types';
 import { readdirSync } from 'fs';
 import { join } from 'path';
@@ -49,7 +49,7 @@ function logTest() {
 }
 
 function sendReminders() {
-	// deleteOldReminders();
+	deleteOldReminders();
 	console.log('sending reminder...');
 	findDueReminders().then((reminders) => {
 		console.log('all due reminders: ', reminders);
@@ -67,7 +67,7 @@ function sendReminder(reminder: CreateReminder) {
 		.addFields(
 			{ name: '⌛ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
 			{ name: '\u200B', value: '\u200B' },
-			{ name:  'On', value: '📅 ' + reminder.reminderDate.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
+			{ name:  'Date', value: '📅 ' + reminder.reminderDate.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
 		).setTimestamp(new Date());
 
 	// Check if bot should send dm or in original channel
@@ -130,92 +130,16 @@ readdirSync(handlersDir).forEach(handler => {
 client.on('interactionCreate', async interaction => {
 	if (interaction.isButton()) {
 		if (interaction.customId === 'add-remindee' as ButtonCustomID) {
-			// Database access
-			const messageId = interaction.message?.id as string;
-			const userId = interaction.user.id;
-			// Add to db
-			await addReceiverToReminder(messageId, userId);
-			// Reply to user
-			await interaction.reply({ content: ':white_check_mark: Successfully added you to this reminder', ephemeral: true });
+			await addRemindee(interaction);
 		} else if (interaction.customId === 'edit-reminder' as ButtonCustomID) {
 			// Database access
 			const messageId = interaction.message?.id as string;
 		} else if (interaction.customId === 'toggle-delivery' as ButtonCustomID) {
-			const messageId = interaction.message?.id as string;
-			const userId = interaction.user.id;
-
-			// Check permissions
-			const isOwner = await isUserReminderOwner(messageId, userId);
-			if (!isOwner) {
-				interaction.reply({ content: ':x: You are not the owner of the reminder, did not delete.', ephemeral: true });
-				return;
-			}
-
-			const sendInOriginalChannel = await findAndToggleDelivery(messageId);
-
-			interaction.message.edit({ content: getReminderHeaderText(userId, sendInOriginalChannel) });
-			interaction.deferUpdate();
+			await toggleDelivery(interaction);
 		} else if (interaction.customId === 'cancel-reminder' as ButtonCustomID) {
-			const messageId = interaction.message?.id as string;
-			const userId = interaction.user.id;
-
-			// Check permissions
-			const isOwner = await isUserReminderOwner(messageId, userId);
-			if (!isOwner) {
-				interaction.reply({ content: ':x: You are not the owner of the reminder, did not delete.', ephemeral: true });
-				return;
-			}
-
-			// Clear to db
-			// TODO: update and get in same db call
-			await setRemindersDone([messageId]);
-
-			const reminder = await findReminderById(messageId);
-			if (!reminder) {
-				console.error('no reminder found.');
-				return;
-			}
-			const date = reminder.reminderDate;
-
-			// Edit embed
-			const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
-				.addFields(
-					{ name: '⏳ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
-					{ name: '\u200B', value: '\u200B' },
-					{ name:  'On', value: '📅 ' + date.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
-					{ name: '\u200B', value: '\u200B' },
-					{ name: 'Canceled', value: '❌ This reminder has been canceled' },
-
-				)
-				.setTimestamp(new Date());
-
-			interaction.message.edit({ embeds: [reminderEmbed], components: [] });
-			interaction.deferUpdate();
-			// TODO: edit embed
+			await cancelReminder(interaction);
 		} else if (interaction.customId === 'refresh-reminder' as ButtonCustomID) {
-			const messageId = interaction.message?.id as string;
-			const userId = interaction.user.id;
-
-			const reminder = await findReminderById(messageId);
-			if (!reminder) {
-				console.error('no reminder found.');
-				return;
-			}
-			const date = reminder.reminderDate;
-
-			const time = formattedDateTimeDifference(date);
-
-			const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
-				.addFields(
-					{ name: '⏳ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
-					{ name: '\u200B', value: '\u200B' },
-					{ name:  'On', value: '📅 ' + date.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
-					{ name: 'In', value: '🗓️ ' + time },
-				)
-				.setTimestamp(new Date());
-
-			interaction.message.edit({ embeds: [reminderEmbed] });
-			interaction.deferUpdate();
+			await refreshReminder(interaction);
 		}
 	}
 
@@ -242,3 +166,97 @@ client.on('interactionCreate', async interaction => {
 
 // Log in to Discord with your client's token
 client.login(process.env['TOKEN']);
+
+
+// Function section, will be moved
+
+async function addRemindee(interaction: ButtonInteraction<CacheType>) {
+	// Database access
+	const messageId = interaction.message?.id as string;
+	const userId = interaction.user.id;
+	// Add to db
+	await addReceiverToReminder(messageId, userId);
+	// Reply to user
+	await interaction.reply({ content: ':white_check_mark: Successfully added you to this reminder', ephemeral: true });
+}
+
+async function toggleDelivery(interaction: ButtonInteraction<CacheType>) {
+	const messageId = interaction.message?.id as string;
+	const userId = interaction.user.id;
+
+	// Check permissions
+	const isOwner = await isUserReminderOwner(messageId, userId);
+	if (!isOwner) {
+		interaction.reply({ content: ':x: You are not the owner of the reminder, did not delete.', ephemeral: true });
+		return;
+	}
+
+	const sendInOriginalChannel = await findAndToggleDelivery(messageId);
+
+	interaction.message.edit({ content: getReminderHeaderText(userId, sendInOriginalChannel) });
+	interaction.deferUpdate();
+}
+
+async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
+	const messageId = interaction.message?.id as string;
+	const userId = interaction.user.id;
+
+	// Check permissions
+	const isOwner = await isUserReminderOwner(messageId, userId);
+	if (!isOwner) {
+		interaction.reply({ content: ':x: You are not the owner of the reminder, did not delete.', ephemeral: true });
+		return;
+	}
+
+	// Clear to db
+	// TODO: update and get in same db call
+	await setRemindersDone([messageId]);
+
+	const reminder = await findReminderById(messageId);
+	if (!reminder) {
+		console.error('no reminder found.');
+		return;
+	}
+	const date = reminder.reminderDate;
+
+	// Edit embed
+	const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
+		.addFields(
+			{ name: '⏳ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
+			{ name: '\u200B', value: '\u200B' },
+			{ name:  'Date', value: '📅 ' + date.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
+			{ name: '\u200B', value: '\u200B' },
+			{ name: 'Canceled', value: '❌ This reminder has been canceled' },
+
+		)
+		.setTimestamp(new Date());
+
+	interaction.message.edit({ embeds: [reminderEmbed], components: [] });
+	interaction.deferUpdate();
+}
+
+async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
+	const messageId = interaction.message?.id as string;
+	const userId = interaction.user.id;
+
+	const reminder = await findReminderById(messageId);
+	if (!reminder) {
+		console.error('no reminder found.');
+		return;
+	}
+	const date = reminder.reminderDate;
+
+	const time = formattedDateTimeDifference(date);
+
+	const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
+		.addFields(
+			{ name: '⏳ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
+			{ name: '\u200B', value: '\u200B' },
+			{ name:  'Date', value: '📅 ' + date.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
+			{ name: 'In', value: '🗓️ ' + time },
+		)
+		.setTimestamp(new Date());
+
+	interaction.message.edit({ embeds: [reminderEmbed] });
+	interaction.deferUpdate();
+}
