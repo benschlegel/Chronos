@@ -74,12 +74,13 @@ export async function isUserReminderOwner(reminderId: string, userId: string) {
 export async function addReceiverToReminder(_id: string, receiverId: string) {
 	// Find reminder by id and add receiver
 	// Also switch sendInOriginalChannel to true as a default value, if there are multiple receivers
-	await reminderCollection.findOneAndUpdate(
+	const update = await reminderCollection.updateOne(
 		{ _id: _id },
 		{
 			$addToSet: { receiverIds: receiverId },
 			$set: { sendInOriginalChannel: true },
 		});
+	return update.modifiedCount;
 }
 
 /**

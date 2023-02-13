@@ -185,10 +185,10 @@ async function addRemindee(interaction: ButtonInteraction<CacheType>) {
 		messageId = embed.data.footer.text;
 	}
 	const userId = interaction.user.id;
+
 	// Add to db
 	await addReceiverToReminder(messageId, userId);
-	// Reply to user
-	await interaction.reply({ content: ':white_check_mark: Successfully added you to this reminder', ephemeral: true });
+	await interaction.reply({ content: ':white_check_mark: You will be reminded of this.', ephemeral: true });
 }
 
 async function toggleDelivery(interaction: ButtonInteraction<CacheType>) {
