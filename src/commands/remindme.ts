@@ -1,7 +1,7 @@
 import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, ModalActionRowComponentBuilder, ChatInputCommandInteraction } from 'discord.js';
-import { buttonRow1, buttonRow2 } from '../components/buttons';
+import { buttonRow1, buttonRow1DMReminder, buttonRow2 } from '../components/buttons';
 import { OriginalReminderEmbed } from '../components/embeds';
-import { SlashCommand } from '../types';
+import { componentParamType, SlashCommand } from '../types';
 import * as chrono from 'chrono-node';
 import { createReminder } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
@@ -62,16 +62,25 @@ const command : SlashCommand = {
 		;
 
 		// Check for permissions
+		const isDMBased = interaction.channel?.isDMBased();
+		const components: componentParamType = [];
+
+		// Use different buttons in dm/channel
+		if (isDMBased) {
+			components.push(buttonRow1DMReminder, buttonRow2);
+		} else {
+			components.push(buttonRow1, buttonRow2);
+		}
 
 		interaction.reply({
 			content: getReminderHeaderText(commandUserId, false),
 			embeds: [
 				reminderEmbed,
 			],
-			components: [buttonRow1, buttonRow2],
+			components: components,
 			fetchReply: true,
 			allowedMentions: { parse: [] },
-		}).catch((err: any) => {
+		}).catch((err) => {
 			console.error('couldn\'t send command reply: ', err);
 		}).then(message => {
 			if (!message) {

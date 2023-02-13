@@ -1,8 +1,8 @@
 import { ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
 import { getAllUserReminders } from '../utils/databaseAcces';
-import { buttonRow1, buttonRow2 } from '../components/buttons';
+import { buttonRow1, buttonRow1DMShow, buttonRow2 } from '../components/buttons';
 import { OriginalReminderEmbed } from '../components/embeds';
-import { SlashCommand } from '../types';
+import { componentParamType, SlashCommand } from '../types';
 import { formatDate, formattedDateTimeDifference, getReminderHeaderText } from '../functions';
 
 
@@ -37,8 +37,14 @@ const command : SlashCommand = {
 
 			const selectedReminder = reminders[index];
 
-			// Reply to command
-			const text = 'These are all your active reminders:';
+			const isDMBased = interaction.channel?.isDMBased();
+			const components: componentParamType = [];
+			// Use different buttons in dm/channel
+			if (isDMBased) {
+				components.push(buttonRow1DMShow, buttonRow2);
+			} else {
+				components.push(buttonRow1, buttonRow2);
+			}
 
 			const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
 				.addFields(
@@ -56,7 +62,7 @@ const command : SlashCommand = {
 				embeds: [
 					reminderEmbed,
 				],
-				components: [buttonRow1, buttonRow2],
+				components: components,
 				fetchReply: true,
 				allowedMentions: { parse: [] },
 			});

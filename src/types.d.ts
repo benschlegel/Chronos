@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, CommandInteraction, Collection, PermissionResolvable, Message, AutocompleteInteraction, ChatInputCommandInteraction } from 'discord.js';
+import { SlashCommandBuilder, CommandInteraction, Collection, PermissionResolvable, Message, AutocompleteInteraction, ChatInputCommandInteraction, ActionRowData, APIActionRowComponent, APIMessageActionRowComponent, JSONEncodable } from 'discord.js';
 
 export interface SlashCommand {
     command: SlashCommandBuilder | any,
@@ -49,3 +49,5 @@ declare module 'discord.js' {
 export type ButtonCustomID = 'add-remindee' | 'edit-reminder' | 'cancel-reminder' | 'toggle-delivery' | 'refresh-reminder';
 
 export type ModalCustomID = 'text-option-modal'
+
+export type componentParamType = (APIActionRowComponent<APIMessageActionRowComponent> | JSONEncodable<APIActionRowComponent<APIMessageActionRowComponent>> | ActionRowData<any>)[] | undefined

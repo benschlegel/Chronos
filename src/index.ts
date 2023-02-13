@@ -25,7 +25,11 @@ console.log('waiting for: ' + timeout);
 
 setTimeout(() => {
 	// Trigger all reminders that are due
-	console.log('triggering timeout');
+	console.log('triggering timeout, sending reminders');
+
+	// Send once because setInterval waits 1 full interval before starting
+	// Fixes problem where server waits for full minute, then another minute (interval)
+	sendReminders();
 	setInterval(sendReminders, interval);
 }, timeout);
 

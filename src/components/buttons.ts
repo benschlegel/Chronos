@@ -33,6 +33,30 @@ export const buttonRow1 = new ActionRowBuilder<ButtonBuilder>()
 			.setStyle(ButtonStyle.Secondary),
 	);
 
+export const buttonRow1DMReminder = new ActionRowBuilder<ButtonBuilder>()
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(editReminderID)
+			.setEmoji('✏️')
+			.setLabel('Edit reminder')
+			.setStyle(ButtonStyle.Secondary),
+	);
+
+export const buttonRow1DMShow = new ActionRowBuilder<ButtonBuilder>()
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(editReminderID)
+			.setEmoji('✏️')
+			.setLabel('Edit reminder')
+			.setStyle(ButtonStyle.Secondary),
+	)
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(toggleDeliveryID)
+			.setEmoji('✉️')
+			.setLabel('Toggle delivery')
+			.setStyle(ButtonStyle.Secondary));
+
 export const buttonRow2 = new ActionRowBuilder<ButtonBuilder>()
 	.addComponents(
 		new ButtonBuilder()
