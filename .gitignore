@@ -132,6 +132,7 @@ dist
 # config/token files
 config.json
 startServer.ps1
+startServerDev.ps1
 startServer.sh
 docker-compose.yml
 

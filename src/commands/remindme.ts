@@ -49,7 +49,7 @@ const command : SlashCommand = {
 		const dateText = chronoResult[0].text;
 		const reminderContent = reminder.replace(dateText, '').trim();
 
-		console.log('Reminder: ', chronoResult);
+		console.log('Reminder: ', JSON.stringify(chronoResult));
 
 		const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
 			.addFields(

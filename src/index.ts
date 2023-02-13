@@ -55,13 +55,20 @@ function deleteReminders() {
 
 function sendReminders() {
 	console.log('sending reminder...');
+
+	// Start timer
+	console.time('sendReminders');
 	findDueReminders().then((reminders) => {
-		console.log('all due reminders: ', reminders);
+		console.timeLog('sendReminders');
+		console.log('all due reminders: ', JSON.stringify(reminders));
 		const reminderIds = reminders.map(reminder => reminder._id);
 		for (const reminder of reminders) {
 			sendReminder(reminder);
 			setRemindersDone(reminderIds);
 		}
+
+		// Stop timer
+		console.timeEnd('sendReminders');
 	});
 }
 
