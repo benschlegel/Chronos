@@ -175,8 +175,15 @@ client.login(process.env['TOKEN']);
 // Function section, will be moved
 
 async function addRemindee(interaction: ButtonInteraction<CacheType>) {
+	// Check if used in '/show', parse messageId from footer
+	const receivedEmbed = interaction.message.embeds[0];
+	const embed = EmbedBuilder.from(receivedEmbed);
+
 	// Database access
-	const messageId = interaction.message?.id as string;
+	let messageId = interaction.message?.id as string;
+	if (embed.data.footer?.text) {
+		messageId = embed.data.footer.text;
+	}
 	const userId = interaction.user.id;
 	// Add to db
 	await addReceiverToReminder(messageId, userId);
@@ -217,6 +224,8 @@ async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
 		await interaction.reply({ content: '❌ Bot does not have permissions in this channel.', ephemeral: true });
 		return;
 	}
+
+	// Check if used in '/show', parse messageId from footer
 	const receivedEmbed = interaction.message.embeds[0];
 	const embed = EmbedBuilder.from(receivedEmbed);
 
@@ -237,6 +246,7 @@ async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
 		} else {
 			// If user isn't owner but does participate, remove user from reminder
 			await removeUserFromReminder(messageId, userId);
+			interaction.reply({ content: ':white_check_mark: Successfully removed you from this reminder.', ephemeral: true });
 			return;
 		}
 	}
@@ -276,6 +286,8 @@ async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
 		await interaction.reply({ content: '❌ Bot does not have permissions in this channel.', ephemeral: true });
 		return;
 	}
+
+	// Check if used in '/show', parse messageId from footer
 	const receivedEmbed = interaction.message.embeds[0];
 	const embed = EmbedBuilder.from(receivedEmbed);
 
