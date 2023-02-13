@@ -84,6 +84,7 @@ export function getEmojiFromIndexWithChoice(index: number, choice?: string): str
 
 export function getReminderHeaderText(userId: string, sendInOriginalChannel: boolean) {
 	let headerText = `⚡ <@${userId}> started this reminder.\n`;
+	headerText += 'using `Delete reminder` will remove you from the reminder, if you didn\'t start it.\n\n';
 	headerText += '🔄 This button will update remaining time.\n';
 	if (sendInOriginalChannel) {
 		headerText += '✉️ This reminder will be delivered in this channel.';

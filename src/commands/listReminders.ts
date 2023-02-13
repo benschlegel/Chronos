@@ -26,15 +26,19 @@ const command : SlashCommand = {
 
 			// Generate all fields
 			const fields: APIEmbedField[] = [
-				{ name: '📚 Reminders:', value: 'Your active reminders' },
+				{ name: '📚 Reminders:', value: 'Your active reminders:' },
 				{ name: '\u200B', value: '\u200B' },
 			];
 
-			// Add reminder entries
-			for (let i = 0; i < reminders.length; i++) {
-				const value = '`' + reminders[i].reminderContent + '`\n' + '*' + formatDate(reminders[i].reminderDate) + '*';
-				fields.push({ name: getEmojiFromIndex(i) + ' Reminder', value: value });
-				fields.push({ name: '\u200B', value: '\u200B' });
+			if (reminders.length === 0) {
+				fields.push({ name: 'Info', value: 'use `/remindme` to start new reminders.' });
+			} else {
+				// Add reminder entries
+				for (let i = 0; i < reminders.length; i++) {
+					const value = '`' + reminders[i].reminderContent + '`\n' + '*' + formatDate(reminders[i].reminderDate) + '*';
+					fields.push({ name: getEmojiFromIndex(i) + ' Reminder', value: value });
+					fields.push({ name: '\u200B', value: '\u200B' });
+				}
 			}
 
 			// Generate embed

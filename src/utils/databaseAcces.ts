@@ -40,13 +40,35 @@ export async function setRemindersDone(ids: string[]) {
 	);
 }
 
-export async function isUserReminderOwner(reminderId: string, userid: string) {
+export async function isUserReminderParticipant(reminderId: string, userId: string) {
+	// Check if doc (by id) contains the user
+	const doc = await reminderCollection.findOne(
+		{ _id: reminderId, receiverIds: userId },
+	);
+
+	// Could be cleaner if count works on findOne
+	if (!doc) {
+		return false;
+	} else {
+		return true;
+	}
+}
+
+export async function removeUserFromReminder(reminderId: string, userId: string) {
+	await reminderCollection.updateOne(
+		{ _id: reminderId },
+		{ $pull: { receiverIds: userId } },
+	);
+}
+
+// Could be reworked to check if [0] equals in queue condition and count results
+export async function isUserReminderOwner(reminderId: string, userId: string) {
 	const doc = await reminderCollection.findOne(
 		{ _id: reminderId },
 	);
 
 	// user is the owner, if he is the first entry in receivers array
-	return doc?.receiverIds[0] === userid;
+	return doc?.receiverIds[0] === userId;
 }
 
 export async function addReceiverToReminder(_id: string, receiverId: string) {

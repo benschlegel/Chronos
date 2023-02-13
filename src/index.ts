@@ -4,7 +4,7 @@ import { ButtonCustomID, ModalCustomID, SlashCommand } from './types';
 import { readdirSync } from 'fs';
 import { join } from 'path';
 import { CreateReminder } from './utils/DBTypes';
-import { addReceiverToReminder, deleteOldReminders, findAndToggleDelivery, findDueReminders, findReminderById, getReminderDate, isUserReminderOwner, setRemindersDone } from './utils/databaseAcces';
+import { addReceiverToReminder, deleteOldReminders, findAndToggleDelivery, findDueReminders, findReminderById, getReminderDate, isUserReminderOwner, isUserReminderParticipant, removeUserFromReminder, setRemindersDone } from './utils/databaseAcces';
 import { formatDate, formattedDateTimeDifference, getReminderHeaderText } from './functions';
 import { OriginalReminderEmbed } from './components/embeds';
 
@@ -229,10 +229,19 @@ async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
 	// Check permissions
 	const isOwner = await isUserReminderOwner(messageId, userId);
 	if (!isOwner) {
-		interaction.reply({ content: ':x: You are not the owner of the reminder, did not delete.', ephemeral: true });
-		return;
+		// If user isnt the owner and also doesnt participate, return error message
+		const isParticipant = await isUserReminderParticipant(messageId, userId);
+		if (!isParticipant) {
+			interaction.reply({ content: ':x: You do not participate, did not remove you.', ephemeral: true });
+			return;
+		} else {
+			// If user isn't owner but does participate, remove user from reminder
+			await removeUserFromReminder(messageId, userId);
+			return;
+		}
 	}
 
+	// If user is the owner, delete reminder
 	// Clear to db
 	// TODO: update and get in same db call
 	await setRemindersDone([messageId]);

@@ -58,6 +58,7 @@ const command : SlashCommand = {
 				],
 				components: [buttonRow1, buttonRow2],
 				fetchReply: true,
+				allowedMentions: { parse: [] },
 			});
 		} catch (err) {
 			console.log(err);
