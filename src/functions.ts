@@ -1,6 +1,8 @@
 import chalk from 'chalk';
 import { GuildMember, PermissionFlagsBits, PermissionResolvable, TextChannel } from 'discord.js';
 
+export const MAX_ITEMS_PER_PAGE = 5;
+
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const emojiCharacters = require('./utils/emojiCharacters');
 

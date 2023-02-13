@@ -1,4 +1,5 @@
 import { MongoClient } from 'mongodb';
+import { MAX_ITEMS_PER_PAGE } from '../functions';
 import { CreateReminder } from './DBTypes';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -114,7 +115,12 @@ export async function getAllUserReminders(id: string) {
 
 
 export async function allUserRemindersMax(id: string) {
-	//
+	const totalReminderCount = await reminderCollection.countDocuments(
+		{ receiverIds: id, isComplete: false },
+	);
+
+	const maxPages = Math.ceil(totalReminderCount / MAX_ITEMS_PER_PAGE);
+	return maxPages;
 }
 
 /**
@@ -123,7 +129,7 @@ export async function allUserRemindersMax(id: string) {
  * @return array of all found reminders for the specified user
  */
 export async function getAllUserRemindersCursor(id: string) {
-	const cursor = reminderCollection.find(
+	return reminderCollection.find(
 		{ receiverIds: id, isComplete: false },
 		{ sort: { reminderDate: 'asc' } },
 	);

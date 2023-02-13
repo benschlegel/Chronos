@@ -1,5 +1,5 @@
 import { APIEmbedField, ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
-import { getAllUserReminders } from '../utils/databaseAcces';
+import { allUserRemindersMax, getAllUserReminders } from '../utils/databaseAcces';
 import { buttonRow1, buttonRow2 } from '../components/buttons';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { SlashCommand } from '../types';
@@ -41,12 +41,19 @@ const command : SlashCommand = {
 				}
 			}
 
+			let footerText = 'Page 1/';
+			const maxReminderPages = await allUserRemindersMax(commandUserId);
+			footerText += maxReminderPages;
+
 			// Generate embed
 			const listEmbed = EmbedBuilder.from(OriginalReminderEmbed)
 				.addFields(fields)
-				.setTimestamp(new Date())
-				.setFooter({ text: 'Page 1/1' })
-		;
+				.setTimestamp(new Date());
+
+			if (maxReminderPages > 0) {
+				listEmbed.setFooter({ text: footerText });
+			}
+
 
 			const message = await interaction.reply({
 				content: text,
