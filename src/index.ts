@@ -1,5 +1,5 @@
 // Require the necessary discord.js classes
-import { ActionRowBuilder, APIEmbed, APIEmbedField, ButtonInteraction, CacheType, Client, Collection, EmbedBuilder, Events, GatewayIntentBits, InteractionType, JSONEncodable, ModalActionRowComponentBuilder, ModalBuilder, TextChannel, TextInputBuilder, TextInputStyle } from 'discord.js';
+import { ActionRowBuilder, APIEmbed, APIEmbedField, ButtonInteraction, CacheType, Client, Collection, EmbedBuilder, Events, GatewayIntentBits, IntentsBitField, InteractionType, JSONEncodable, ModalActionRowComponentBuilder, ModalBuilder, Partials, TextChannel, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { ButtonCustomID, ModalCustomID, SlashCommand } from './types';
 import { readdirSync } from 'fs';
 import { join } from 'path';
@@ -32,7 +32,7 @@ setTimeout(() => {
 setInterval(deleteReminders, 60 * 10 * 1000);
 
 // Create a new client instance
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.DirectMessages, GatewayIntentBits.DirectMessageReactions, IntentsBitField.Flags.DirectMessages, IntentsBitField.Flags.DirectMessageReactions], partials: [Partials.Channel] });
 
 // When the client is ready, run this code (only once)
 // We use 'c' for the event parameter to keep it separate from the already defined 'client'
@@ -99,6 +99,8 @@ function sendReminder(reminder: CreateReminder) {
 				],
 			}).then(msg => {
 			// maybe add buttons to delete reminder
+		}).catch((e) => {
+			console.error('couldn\'t send message: ', e);
 		});
 	} else {
 		for (const receiverId of reminder.receiverIds) {
@@ -112,6 +114,8 @@ function sendReminder(reminder: CreateReminder) {
 					],
 				}).then(msg => {
 				// maybe add buttons to delete reminder
+			}).catch((e) => {
+				console.error('couldn\'t send dm: ', e);
 			});
 		}
 	}
@@ -156,7 +160,7 @@ client.on('interactionCreate', async interaction => {
 	if (!command) return;
 
 	try {
-		await command.execute(interaction);
+		await command.execute(interaction as any);
 	} catch (error) {
 		console.error(error);
 		await interaction.reply({ content: 'There was an error while executing this command!', ephemeral: true });
@@ -198,7 +202,9 @@ async function toggleDelivery(interaction: ButtonInteraction<CacheType>) {
 
 	const sendInOriginalChannel = await findAndToggleDelivery(messageId);
 
-	interaction.message.edit({ content: getReminderHeaderText(userId, sendInOriginalChannel), allowedMentions: { users: [] } });
+	interaction.message.edit({ content: getReminderHeaderText(userId, sendInOriginalChannel), allowedMentions: { users: [] } }).catch(() => {
+		console.error('couldn\'t use button (missing permissions)');
+	});
 	interaction.deferUpdate();
 }
 
@@ -242,7 +248,9 @@ async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
 		)
 		.setTimestamp(new Date());
 
-	interaction.message.edit({ embeds: [reminderEmbed], components: [], allowedMentions: { users: [] } });
+	interaction.message.edit({ embeds: [reminderEmbed], components: [], allowedMentions: { users: [] } }).catch(() => {
+		console.error('couldn\'t use button (missing permissions)');
+	});
 	interaction.deferUpdate();
 }
 
@@ -282,4 +290,18 @@ async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
 
 	interaction.message.edit({ embeds: [reminderEmbed], allowedMentions: { users: [] } });
 	interaction.deferUpdate();
+	// const isDM = interaction.channel?.isDMBased() ?? true;
+	// if (isDM) {
+	// 	console.log('Is dm.');
+	// 	const user = client.users.cache.get(userId);
+	// 	console.log('trying to update...');
+	// 	user?.dmChannel?.messages.fetch(messageId).then(dmMessage => {
+	// 		dmMessage.edit('edited!');
+	// 	});
+	// 	interaction.deferUpdate();
+	// } else {
+	// 	console.log('regular edit');
+	// 	interaction.message.edit({ embeds: [reminderEmbed], allowedMentions: { users: [] } });
+	// 	interaction.deferUpdate();
+	// }
 }

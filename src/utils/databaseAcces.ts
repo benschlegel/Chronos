@@ -89,6 +89,23 @@ export async function getAllUserReminders(id: string) {
 	).toArray();
 }
 
+
+export async function allUserRemindersMax(id: string) {
+	//
+}
+
+/**
+ * Gets all active reminders for a specified user
+ * @param id id of the user
+ * @return array of all found reminders for the specified user
+ */
+export async function getAllUserRemindersCursor(id: string) {
+	const cursor = reminderCollection.find(
+		{ receiverIds: id, isComplete: false },
+		{ sort: { reminderDate: 'asc' } },
+	);
+}
+
 /**
  * Returns only the reminderDate field of a document by id
  * @param id the id of the document

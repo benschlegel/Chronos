@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, ModalActionRowComponentBuilder } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, ModalActionRowComponentBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { buttonRow1, buttonRow2 } from '../components/buttons';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { SlashCommand } from '../types';
@@ -27,15 +27,10 @@ const command : SlashCommand = {
 				.setName(optionMention)
 				.setDescription('Add additional mention for this reminder (works for users and roles)')
 				.setRequired(false)),
-	// .addBooleanOption(option =>
-	// 	option
-	// 		.setName(optionDelivery)
-	// 		.setDescription('Where to send reminder (true: sends reminder in DM, false: in channel where command was executed)')
-	// 		.setRequired(false)),
 
-	async execute(interaction: any) {
+	async execute(interaction: ChatInputCommandInteraction) {
 		const reminder = interaction.options.get(optionTitle)?.value as string;
-		const mention = interaction.options.get(optionMention)?.value;
+		const mention = interaction.options.get(optionMention)?.value as string;
 		const commandUserId = interaction.user.id;
 
 		const chronoResult = chrono.parse(reminder);
@@ -48,7 +43,6 @@ const command : SlashCommand = {
 
 		const reminderDate = chronoResult[0].date();
 
-		// TODO: maybe use different rounding method in the future
 		reminderDate.setSeconds(0);
 
 		// Get date text (e.g. "in 2 hours" and remove it from original promt), then trim trailing/leading whitespace
@@ -67,16 +61,21 @@ const command : SlashCommand = {
 			.setTimestamp(new Date())
 		;
 
-		try {
-			const message = await interaction.reply({
-				content: getReminderHeaderText(commandUserId, false),
-				embeds: [
-					reminderEmbed,
-				],
-				components: [buttonRow1, buttonRow2],
-				fetchReply: true,
-			});
+		// Check for permissions
 
+		interaction.reply({
+			content: getReminderHeaderText(commandUserId, false),
+			embeds: [
+				reminderEmbed,
+			],
+			components: [buttonRow1, buttonRow2],
+			fetchReply: true,
+		}).catch((err: any) => {
+			console.error('couldn\'t send command reply: ', err);
+		}).then(message => {
+			if (!message) {
+				return;
+			}
 			const newReminder: CreateReminder = {
 				_id: message.id,
 				channelId: message.channelId,
@@ -92,10 +91,8 @@ const command : SlashCommand = {
 				newReminder.mention = mention;
 				newReminder.sendInOriginalChannel = true;
 			}
-			await createReminder(newReminder);
-		} catch (err) {
-			console.log(err);
-		}
+			createReminder(newReminder);
+		});
 	},
 };
 

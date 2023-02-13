@@ -10,7 +10,7 @@ const editReminderID: ButtonCustomID = 'edit-reminder';
 const cancelReminderID: ButtonCustomID = 'cancel-reminder';
 const toggleDeliveryID: ButtonCustomID = 'toggle-delivery';
 const refreshReminderID: ButtonCustomID = 'refresh-reminder';
-export const buttonRow1 = new ActionRowBuilder()
+export const buttonRow1 = new ActionRowBuilder<ButtonBuilder>()
 	.addComponents(
 		new ButtonBuilder()
 			.setCustomId(addRemindeeID)
@@ -33,7 +33,7 @@ export const buttonRow1 = new ActionRowBuilder()
 			.setStyle(ButtonStyle.Secondary),
 	);
 
-export const buttonRow2 = new ActionRowBuilder()
+export const buttonRow2 = new ActionRowBuilder<ButtonBuilder>()
 	.addComponents(
 		new ButtonBuilder()
 			.setCustomId(cancelReminderID)
