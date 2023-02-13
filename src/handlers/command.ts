@@ -23,7 +23,7 @@ module.exports = (client : Client) => {
 	// deploy commands
 	(async () => {
 		try {
-			console.log(`Started refreshing ${slashCommands.length} application (/) commands.`);
+			console.log(`level=info msg="Started refreshing ${slashCommands.length} application (/) commands."`);
 
 			// The put method is used to fully refresh all commands in the guild with the current set
 			const data: any = await rest.put(
@@ -31,11 +31,10 @@ module.exports = (client : Client) => {
 				{ body: slashCommands.map(command => command.toJSON()) },
 			);
 
-			console.log(`Successfully reloaded ${data.length} application (/) commands.`);
-		}
-		catch (error) {
+			console.log(`level=info msg="Successfully reloaded ${data.length} application (/) commands."`);
+		} catch (error) {
 			// And of course, make sure you catch and log any errors!
-			console.error(error);
+			console.log('level=error msg="something went wrong while executing a command" error="' + JSON.stringify(error).replaceAll('"', '\'') + '"');
 		}
 	})();
 };

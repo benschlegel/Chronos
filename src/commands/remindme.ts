@@ -49,8 +49,6 @@ const command : SlashCommand = {
 		const dateText = chronoResult[0].text;
 		const reminderContent = reminder.replace(dateText, '').trim();
 
-		console.log('Reminder: ', JSON.stringify(chronoResult));
-
 		const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
 			.addFields(
 				{ name: '⏳ Reminder:', value: reminderContent ?? 'no name provided' },
@@ -81,7 +79,7 @@ const command : SlashCommand = {
 			fetchReply: true,
 			allowedMentions: { parse: [] },
 		}).catch((err) => {
-			console.error('couldn\'t send command reply: ', err);
+			console.log('level=error msg="couldn\'t send command reply." state="remindme" dmBased="' + isDMBased + '" error="' + JSON.stringify(err).replaceAll('"', '\'') + '"');
 		}).then(message => {
 			if (!message) {
 				return;
@@ -101,6 +99,8 @@ const command : SlashCommand = {
 				newReminder.mention = mention;
 				newReminder.sendInOriginalChannel = true;
 			}
+
+			console.log('level=info msg="creating new reminder" data="' + JSON.stringify(newReminder).replaceAll('"', '\'') + '"');
 			createReminder(newReminder);
 		});
 	},

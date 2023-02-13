@@ -67,7 +67,7 @@ const command : SlashCommand = {
 				allowedMentions: { parse: [] },
 			});
 		} catch (err) {
-			console.log(err);
+			console.log('level=error command="/showReminder" msg="' + JSON.stringify(err).replaceAll('"', '\'') + '"');
 		}
 	},
 };

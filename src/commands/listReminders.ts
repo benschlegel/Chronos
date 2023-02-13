@@ -63,7 +63,7 @@ const command : SlashCommand = {
 				fetchReply: true,
 			});
 		} catch (err) {
-			console.log(err);
+			console.log('level=error command="/listReminders" error="' + JSON.stringify(err).replaceAll('"', '\'') + '"');
 		}
 	},
 };

@@ -18,22 +18,23 @@ const currSeconds = new Date().getSeconds();
 // 60 - currSeconds to get seconds until full minute
 // multiply by 1000 to get ms and add 1000ms to make filtering db easier
 const timeout = ((60 - currSeconds) * 1000) + 1000;
-const interval = 60 * 1000;
+const reminderInterval = 60 * 1000;
+const deleteInterval = 60 * 10 * 1000;
 // const interval = 20 * 1000;
 // const timeout = 1000;
-console.log('waiting for: ' + timeout);
+console.log('level=debug msg="server startup waiting" data="' + timeout + '"');
 
 setTimeout(() => {
 	// Trigger all reminders that are due
-	console.log('triggering timeout, sending reminders');
+	console.log('level=debug msg="triggering timeout, starting interval"');
 
 	// Send once because setInterval waits 1 full interval before starting
 	// Fixes problem where server waits for full minute, then another minute (interval)
 	sendReminders();
-	setInterval(sendReminders, interval);
+	setInterval(sendReminders, reminderInterval);
 }, timeout);
 
-setInterval(deleteReminders, 60 * 10 * 1000);
+setInterval(deleteReminders, deleteInterval);
 
 // Create a new client instance
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.DirectMessages, GatewayIntentBits.DirectMessageReactions, IntentsBitField.Flags.DirectMessages, IntentsBitField.Flags.DirectMessageReactions], partials: [Partials.Channel] });
@@ -41,7 +42,9 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 // When the client is ready, run this code (only once)
 // We use 'c' for the event parameter to keep it separate from the already defined 'client'
 client.once(Events.ClientReady, c => {
-	console.log(`Ready! Logged in as ${c.user.tag}`);
+	console.log(`level=info msg="Ready! Logged in as ${c.user.tag}"`);
+	console.log('level=info msg="sendreminder interval" data="' + reminderInterval + 'ms"');
+	console.log('level=info msg="delete interval" data="' + deleteInterval + 'ms"');
 	client.user?.setActivity('/remindme');
 });
 
@@ -49,18 +52,17 @@ client.once(Events.ClientReady, c => {
 // TODO: on full day,
 
 function deleteReminders() {
-	console.log('deleting old reminders...');
+	console.log('level=debug msg="deleting old reminders..."');
 	deleteOldReminders();
 }
 
 function sendReminders() {
-	console.log('sending reminder...');
+	console.log('level=info msg="sending reminders now"');
 
 	// Start timer
-	console.time('sendReminders');
+	const start = performance.now();
 	findDueReminders().then((reminders) => {
-		console.timeLog('sendReminders');
-		console.log('all due reminders: ', JSON.stringify(reminders));
+		console.log('level=debug msg="all due reminders" data="', JSON.stringify(reminders).replaceAll('"', '\'') + '"');
 		const reminderIds = reminders.map(reminder => reminder._id);
 		for (const reminder of reminders) {
 			sendReminder(reminder);
@@ -68,7 +70,8 @@ function sendReminders() {
 		}
 
 		// Stop timer
-		console.timeEnd('sendReminders');
+		const end = performance.now();
+		console.log('level=info msg="sending reminders took" data=' + (end - start) + 'ms');
 	});
 }
 
@@ -111,7 +114,7 @@ function sendReminder(reminder: CreateReminder) {
 			}).then(msg => {
 			// maybe add buttons to delete reminder
 		}).catch((e) => {
-			console.error('couldn\'t send message: ', e);
+			console.log('level=error state=sendReminder param="' + JSON.stringify(reminder).replaceAll('"', '\'') + '" msg="couldn\'t send message (in channel)" id="' + channel + '" error="' + JSON.stringify(e).replaceAll('"', '\'') + '"');
 		});
 	} else {
 		for (const receiverId of reminder.receiverIds) {
@@ -126,7 +129,7 @@ function sendReminder(reminder: CreateReminder) {
 				}).then(msg => {
 				// maybe add buttons to delete reminder
 			}).catch((e) => {
-				console.error('couldn\'t send dm: ', e);
+				console.log('level=error state=sendReminder param="' + JSON.stringify(reminder).replaceAll('"', '\'') + '" msg="couldn\'t send message (in DM)" id="' + receiverId + '" error="' + JSON.stringify(e).replaceAll('"', '\'') + '"');
 			});
 		}
 	}
@@ -173,7 +176,8 @@ client.on('interactionCreate', async interaction => {
 	try {
 		await command.execute(interaction as any);
 	} catch (error) {
-		console.error(error);
+		// TODO: add more verbose logging
+		console.log('level=error msg="There was an error while executing this command!" command="' + command.command?.name + '" error="' + JSON.stringify(error).replaceAll('"', '\'') + '"');
 		await interaction.reply({ content: 'There was an error while executing this command!', ephemeral: true });
 	}
 });
@@ -225,7 +229,7 @@ async function toggleDelivery(interaction: ButtonInteraction<CacheType>) {
 	const sendInOriginalChannel = await findAndToggleDelivery(messageId);
 
 	interaction.message.edit({ content: getReminderHeaderText(userId, sendInOriginalChannel), allowedMentions: { users: [] } }).catch(() => {
-		console.error('couldn\'t use button (missing permissions)');
+		console.log('level=error msg="couldn\'t use button (missing permissions)"');
 	});
 	interaction.deferUpdate();
 }
@@ -269,7 +273,7 @@ async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
 
 	const reminder = await findReminderById(messageId);
 	if (!reminder) {
-		console.error('no reminder found.');
+		console.log('level=error msg="no reminder found." state="cancelReminder" param="' + messageId + '"');
 		return;
 	}
 	const date = reminder.reminderDate;
@@ -287,7 +291,7 @@ async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
 		.setTimestamp(new Date());
 
 	interaction.message.edit({ embeds: [reminderEmbed], components: [], allowedMentions: { users: [] } }).catch(() => {
-		console.error('couldn\'t use button (missing permissions)');
+		console.log('level=error msg="couldn\'t use button (missing permissions)" state="cancelReminder"');
 	});
 	interaction.deferUpdate();
 }
@@ -312,7 +316,7 @@ async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
 
 	const reminder = await findReminderById(messageId);
 	if (!reminder) {
-		console.error('no reminder found.');
+		console.log('level=error msg="no reminder found." state="refreshReminder" param="' + messageId + '"');
 		return;
 	}
 	const date = reminder.reminderDate;
