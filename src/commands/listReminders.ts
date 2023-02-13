@@ -1,9 +1,9 @@
-import { APIEmbedField, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
+import { APIEmbedField, ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
 import { getAllUserReminders } from '../utils/databaseAcces';
 import { buttonRow1, buttonRow2 } from '../components/buttons';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { SlashCommand } from '../types';
-import { getEmojiFromIndex } from '../functions';
+import { formatDate, getEmojiFromIndex } from '../functions';
 
 
 // Name of options
@@ -14,7 +14,7 @@ const command : SlashCommand = {
 		.setName(commandTitle)
 		.setDescription('Lists all of your reminders.'),
 
-	async execute(interaction: any) {
+	async execute(interaction: ChatInputCommandInteraction) {
 		//
 		try {
 			const commandUserId = interaction.user.id;
@@ -32,7 +32,7 @@ const command : SlashCommand = {
 
 			// Add reminder entries
 			for (let i = 0; i < reminders.length; i++) {
-				const value = '`' + reminders[i].reminderContent + '`\n' + '*' + reminders[i].reminderDate.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) + '*';
+				const value = '`' + reminders[i].reminderContent + '`\n' + '*' + formatDate(reminders[i].reminderDate) + '*';
 				fields.push({ name: getEmojiFromIndex(i) + ' Reminder', value: value });
 				fields.push({ name: '\u200B', value: '\u200B' });
 			}

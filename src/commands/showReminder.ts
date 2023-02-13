@@ -1,9 +1,9 @@
-import { EmbedBuilder, SlashCommandBuilder } from 'discord.js';
+import { ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
 import { getAllUserReminders } from '../utils/databaseAcces';
 import { buttonRow1, buttonRow2 } from '../components/buttons';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { SlashCommand } from '../types';
-import { formattedDateTimeDifference, getReminderHeaderText } from '../functions';
+import { formatDate, formattedDateTimeDifference, getReminderHeaderText } from '../functions';
 
 
 // Name of options
@@ -21,7 +21,7 @@ const command : SlashCommand = {
 				.setMinValue(1)
 				.setRequired(true)),
 
-	async execute(interaction: any) {
+	async execute(interaction: ChatInputCommandInteraction) {
 		//
 		try {
 			const commandUserId = interaction.user.id;
@@ -44,7 +44,7 @@ const command : SlashCommand = {
 				.addFields(
 					{ name: '⏳ Reminder:', value: selectedReminder.reminderContent ?? 'no name provided' },
 					{ name: '\u200B', value: '\u200B' },
-					{ name:  'Date', value: '📅 ' + selectedReminder.reminderDate.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
+					{ name:  'Date', value: '📅 ' + formatDate(selectedReminder.reminderDate) },
 					{ name: 'In', value: '🗓️ ' + formattedDateTimeDifference(selectedReminder.reminderDate) },
 				)
 				.setTimestamp(new Date())

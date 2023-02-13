@@ -5,7 +5,7 @@ import { SlashCommand } from '../types';
 import * as chrono from 'chrono-node';
 import { createReminder } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
-import { formattedDateTimeDifference, getReminderHeaderText } from '../functions';
+import { formatDate, formattedDateTimeDifference, getReminderHeaderText } from '../functions';
 
 
 // Name of options
@@ -55,7 +55,7 @@ const command : SlashCommand = {
 			.addFields(
 				{ name: '⏳ Reminder:', value: reminderContent ?? 'no name provided' },
 				{ name: '\u200B', value: '\u200B' },
-				{ name:  'Date', value: '📅 ' + reminderDate.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
+				{ name:  'Date', value: '📅 ' + formatDate(reminderDate) },
 				{ name: 'In', value: '🗓️ ' + formattedDateTimeDifference(reminderDate) },
 			)
 			.setTimestamp(new Date())
@@ -70,6 +70,7 @@ const command : SlashCommand = {
 			],
 			components: [buttonRow1, buttonRow2],
 			fetchReply: true,
+			allowedMentions: { parse: [] },
 		}).catch((err: any) => {
 			console.error('couldn\'t send command reply: ', err);
 		}).then(message => {

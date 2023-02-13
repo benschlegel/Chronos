@@ -37,7 +37,7 @@ export const buttonRow2 = new ActionRowBuilder<ButtonBuilder>()
 	.addComponents(
 		new ButtonBuilder()
 			.setCustomId(cancelReminderID)
-			.setEmoji('🗑️')
+			.setEmoji('✖')
 			.setLabel('Delete reminder')
 			.setStyle(ButtonStyle.Danger),
 	)

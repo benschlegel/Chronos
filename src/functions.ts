@@ -94,6 +94,15 @@ export function getReminderHeaderText(userId: string, sendInOriginalChannel: boo
 }
 
 /**
+ * Formats a date
+ * @param date the date to be converted
+ * @returns date in 'day/month/year hour:minute' format
+ */
+export function formatDate(date: Date) {
+	return date.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' });
+}
+
+/**
  * Calculates the time difference between now and the date parameter.
  * @param date date to calculate the time difference to
  * @returns formatted time difference (e.g. 2h30m)

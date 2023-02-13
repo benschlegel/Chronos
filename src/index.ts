@@ -5,7 +5,7 @@ import { readdirSync } from 'fs';
 import { join } from 'path';
 import { CreateReminder } from './utils/DBTypes';
 import { addReceiverToReminder, deleteOldReminders, findAndToggleDelivery, findDueReminders, findReminderById, getReminderDate, isUserReminderOwner, setRemindersDone } from './utils/databaseAcces';
-import { formattedDateTimeDifference, getReminderHeaderText } from './functions';
+import { formatDate, formattedDateTimeDifference, getReminderHeaderText } from './functions';
 import { OriginalReminderEmbed } from './components/embeds';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -67,7 +67,7 @@ function sendReminder(reminder: CreateReminder) {
 		.addFields(
 			{ name: '⌛ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
 			{ name: '\u200B', value: '\u200B' },
-			{ name:  'Date', value: '📅 ' + reminder.reminderDate.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
+			{ name:  'Date', value: '📅 ' + formatDate(reminder.reminderDate) },
 		).setTimestamp(new Date());
 
 	// Check if bot should send dm or in original channel
@@ -185,6 +185,10 @@ async function addRemindee(interaction: ButtonInteraction<CacheType>) {
 }
 
 async function toggleDelivery(interaction: ButtonInteraction<CacheType>) {
+	if (!interaction.message.editable) {
+		await interaction.reply({ content: '❌ Bot does not have permissions in this channel.', ephemeral: true });
+		return;
+	}
 	const receivedEmbed = interaction.message.embeds[0];
 	const embed = EmbedBuilder.from(receivedEmbed);
 	let messageId = interaction.message?.id as string;
@@ -209,6 +213,10 @@ async function toggleDelivery(interaction: ButtonInteraction<CacheType>) {
 }
 
 async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
+	if (!interaction.message.editable) {
+		await interaction.reply({ content: '❌ Bot does not have permissions in this channel.', ephemeral: true });
+		return;
+	}
 	const receivedEmbed = interaction.message.embeds[0];
 	const embed = EmbedBuilder.from(receivedEmbed);
 
@@ -241,7 +249,7 @@ async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
 		.addFields(
 			{ name: '⏳ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
 			{ name: '\u200B', value: '\u200B' },
-			{ name:  'Date', value: '📅 ' + date.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
+			{ name:  'Date', value: '📅 ' + formatDate(date) },
 			{ name: '\u200B', value: '\u200B' },
 			{ name: 'Canceled', value: '❌ This reminder has been canceled' },
 
@@ -255,6 +263,10 @@ async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
 }
 
 async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
+	if (!interaction.message.editable) {
+		await interaction.reply({ content: '❌ Bot does not have permissions in this channel.', ephemeral: true });
+		return;
+	}
 	const receivedEmbed = interaction.message.embeds[0];
 	const embed = EmbedBuilder.from(receivedEmbed);
 
@@ -273,13 +285,14 @@ async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
 	}
 	const date = reminder.reminderDate;
 
+
 	const time = formattedDateTimeDifference(date);
 
 	const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
 		.addFields(
 			{ name: '⏳ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
 			{ name: '\u200B', value: '\u200B' },
-			{ name:  'Date', value: '📅 ' + date.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' }) },
+			{ name:  'Date', value: '📅 ' + formatDate(date) },
 			{ name: 'In', value: '🗓️ ' + time },
 		)
 		.setTimestamp(new Date());
@@ -288,20 +301,6 @@ async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
 		reminderEmbed.setFooter({ text: messageId	 });
 	}
 
-	interaction.message.edit({ embeds: [reminderEmbed], allowedMentions: { users: [] } });
+	interaction.message.edit({ embeds: [reminderEmbed], allowedMentions: { parse: [] } });
 	interaction.deferUpdate();
-	// const isDM = interaction.channel?.isDMBased() ?? true;
-	// if (isDM) {
-	// 	console.log('Is dm.');
-	// 	const user = client.users.cache.get(userId);
-	// 	console.log('trying to update...');
-	// 	user?.dmChannel?.messages.fetch(messageId).then(dmMessage => {
-	// 		dmMessage.edit('edited!');
-	// 	});
-	// 	interaction.deferUpdate();
-	// } else {
-	// 	console.log('regular edit');
-	// 	interaction.message.edit({ embeds: [reminderEmbed], allowedMentions: { users: [] } });
-	// 	interaction.deferUpdate();
-	// }
 }
