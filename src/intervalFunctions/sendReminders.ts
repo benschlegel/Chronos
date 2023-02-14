@@ -1,0 +1,90 @@
+import { EmbedBuilder, TextChannel } from 'discord.js';
+import { client } from '../index';
+import { OriginalReminderEmbed } from '../components/embeds';
+import { stringify, formatDate } from '../functions';
+import { findDueReminders, setRemindersDone } from '../utils/databaseAcces';
+import { CreateReminder } from '../utils/DBTypes';
+
+/**
+ * Searches for all due reminders of all users,
+ * then sends all out that are due
+ */
+export async function sendReminders() {
+	console.log('level=info msg="sending reminders now"');
+
+	// Start timer
+	const start = performance.now();
+	findDueReminders().then((reminders) => {
+		console.log('level=debug msg="all due reminders" data="' + stringify(reminders) + '"');
+		for (const reminder of reminders) {
+			sendReminder(reminder);
+		}
+
+		// Stop timer
+		const end = performance.now();
+		console.log('level=info msg="sending reminders took" data=' + (end - start) + 'ms');
+	});
+}
+
+function sendReminder(reminder: CreateReminder) {
+	// Create embed
+	const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
+		.addFields(
+			{ name: '⌛ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
+			{ name: '\u200B', value: '\u200B' },
+			{ name:  'Date', value: '📅 ' + formatDate(reminder.reminderDate) },
+		).setTimestamp(new Date());
+
+	// Check if bot should send dm or in original channel
+	if (reminder.sendInOriginalChannel) {
+		// Convert all ids to discord "@" tags to be used in the message later
+		const discordTags: string[] = [];
+		for (const receiverId of reminder.receiverIds) {
+			discordTags.push('<@' + receiverId + '>');
+		}
+
+		const channel = client.channels.cache.get(reminder.channelId) as TextChannel;
+
+		if (reminder.mention) {
+			const role = channel.guild.roles.cache.get(reminder.mention);
+			if (role) {
+				discordTags.push('<@&' + role + '>');
+			} else {
+				discordTags.push('<@' + reminder.mention + '>');
+			}
+		}
+
+		const text = discordTags.join('\n');
+
+
+		// Send response
+		channel.send(
+			{ content: text,
+				embeds: [
+					reminderEmbed,
+				],
+			}).then(msg => {
+			console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" delivery=channel mentions="' + msg.mentions.parsedUsers + '"');
+			setRemindersDone([reminder._id]);
+		}).catch((e) => {
+			console.log('level=error state=sendReminder param="' + stringify(reminder) + '" msg="couldn\'t send message (in channel)" id="' + channel + '" error="' + stringify(e) + '"');
+		});
+	} else {
+		for (const receiverId of reminder.receiverIds) {
+			const text = 'Reminder: ';
+			// Send response
+			client.users.send(receiverId,
+				{ content: text,
+					embeds: [
+						reminderEmbed,
+					],
+				}).then(msg => {
+				console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" id="' + receiverId + '" delivery=DM mentions="' + msg.mentions.parsedUsers + '"');
+				setRemindersDone([reminder._id]);
+				// maybe add buttons to delete reminder
+			}).catch((e) => {
+				console.log('level=error state=sendReminder param="' + stringify(reminder) + '" msg="couldn\'t send message (in DM)" id="' + receiverId + '" error="' + stringify(e) + '"');
+			});
+		}
+	}
+}

@@ -11,6 +11,9 @@ import { refreshReminder } from './buttonEvents/refreshReminder';
 import { addRemindee } from './buttonEvents/addRemindee';
 import { cancelReminder } from './buttonEvents/cancelReminder';
 import { toggleDelivery } from './buttonEvents/toggleDelivery';
+import { deleteReminders } from './intervalFunctions/deleteReminders';
+import { sendReminders } from './intervalFunctions/sendReminders';
+import { editReminder } from './buttonEvents/editReminder';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
@@ -31,6 +34,7 @@ let checkAliveInterval = 30 * 1000;
 // const timeout = 1000;
 console.log('level=debug msg="server startup waiting" data="' + timeout + '"');
 
+// sendReminders
 setTimeout(() => {
 	// Trigger all reminders that are due
 	console.log('level=debug msg="triggering timeout, starting interval"');
@@ -41,11 +45,12 @@ setTimeout(() => {
 	setInterval(sendReminders, reminderInterval);
 }, timeout);
 
+// Other intervals
 setInterval(deleteReminders, deleteInterval);
 setInterval(checkAliveAndRestart, checkAliveInterval);
 
 // Create a new client instance
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.DirectMessages, GatewayIntentBits.DirectMessageReactions, IntentsBitField.Flags.DirectMessages, IntentsBitField.Flags.DirectMessageReactions], partials: [Partials.Channel] });
+export const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.DirectMessages, GatewayIntentBits.DirectMessageReactions, IntentsBitField.Flags.DirectMessages, IntentsBitField.Flags.DirectMessageReactions], partials: [Partials.Channel] });
 
 // When the client is ready, run this code (only once)
 // We use 'c' for the event parameter to keep it separate from the already defined 'client'
@@ -60,91 +65,6 @@ client.once(Events.ClientReady, c => {
 
 // TODO: rename reminder attributes
 // TODO: on full day,
-
-function deleteReminders() {
-	console.log('level=debug msg="deleting old reminders..."');
-	deleteOldReminders();
-}
-
-function sendReminders() {
-	console.log('level=info msg="sending reminders now"');
-
-	// Start timer
-	const start = performance.now();
-	findDueReminders().then((reminders) => {
-		console.log('level=debug msg="all due reminders" data="' + stringify(reminders) + '"');
-		for (const reminder of reminders) {
-			sendReminder(reminder);
-		}
-
-		// Stop timer
-		const end = performance.now();
-		console.log('level=info msg="sending reminders took" data=' + (end - start) + 'ms');
-	});
-}
-
-function sendReminder(reminder: CreateReminder) {
-	// Create embed
-	const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
-		.addFields(
-			{ name: '⌛ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
-			{ name: '\u200B', value: '\u200B' },
-			{ name:  'Date', value: '📅 ' + formatDate(reminder.reminderDate) },
-		).setTimestamp(new Date());
-
-	// Check if bot should send dm or in original channel
-	if (reminder.sendInOriginalChannel) {
-		// Convert all ids to discord "@" tags to be used in the message later
-		const discordTags: string[] = [];
-		for (const receiverId of reminder.receiverIds) {
-			discordTags.push('<@' + receiverId + '>');
-		}
-
-		const channel = client.channels.cache.get(reminder.channelId) as TextChannel;
-
-		if (reminder.mention) {
-			const role = channel.guild.roles.cache.get(reminder.mention);
-			if (role) {
-				discordTags.push('<@&' + role + '>');
-			} else {
-				discordTags.push('<@' + reminder.mention + '>');
-			}
-		}
-
-		const text = discordTags.join('\n');
-
-
-		// Send response
-		channel.send(
-			{ content: text,
-				embeds: [
-					reminderEmbed,
-				],
-			}).then(msg => {
-			console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" delivery=channel mentions="' + msg.mentions.parsedUsers + '"');
-			setRemindersDone([reminder._id]);
-		}).catch((e) => {
-			console.log('level=error state=sendReminder param="' + stringify(reminder) + '" msg="couldn\'t send message (in channel)" id="' + channel + '" error="' + stringify(e) + '"');
-		});
-	} else {
-		for (const receiverId of reminder.receiverIds) {
-			const text = 'Reminder: ';
-			// Send response
-			client.users.send(receiverId,
-				{ content: text,
-					embeds: [
-						reminderEmbed,
-					],
-				}).then(msg => {
-				console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" id="' + receiverId + '" delivery=DM mentions="' + msg.mentions.parsedUsers + '"');
-				setRemindersDone([reminder._id]);
-				// maybe add buttons to delete reminder
-			}).catch((e) => {
-				console.log('level=error state=sendReminder param="' + stringify(reminder) + '" msg="couldn\'t send message (in DM)" id="' + receiverId + '" error="' + stringify(e) + '"');
-			});
-		}
-	}
-}
 
 // load commands
 client.slashCommands = new Collection<string, SlashCommand>();
@@ -165,8 +85,7 @@ client.on('interactionCreate', async interaction => {
 		if (interaction.customId === 'add-remindee' as ButtonCustomID) {
 			await addRemindee(interaction);
 		} else if (interaction.customId === 'edit-reminder' as ButtonCustomID) {
-			// Database access
-			const messageId = interaction.message?.id as string;
+			await editReminder(interaction);
 		} else if (interaction.customId === 'toggle-delivery' as ButtonCustomID) {
 			await toggleDelivery(interaction);
 		} else if (interaction.customId === 'cancel-reminder' as ButtonCustomID) {
@@ -191,12 +110,10 @@ client.on('interactionCreate', async interaction => {
 	try {
 		await command.execute(interaction as any);
 	} catch (error) {
-		// TODO: add more verbose logging
 		console.log('level=error msg="There was an error while executing this command!" command="' + command.command?.name + '" error="' + JSON.stringify(error).replaceAll('"', '\'') + '"');
 		await interaction.reply({ content: 'There was an error while executing this command!', ephemeral: true });
 	}
 });
-
 
 // Log in to Discord with your client's token
 const start = performance.now();
@@ -204,8 +121,10 @@ client.login(process.env['TOKEN']);
 const end = performance.now();
 console.log('level=info msg="login in took" data=' + (end - start) + 'ms');
 
+
+// Maybe move this to /intervalFunctions, see if exporting client works (+ find way to change checkAliveInterval)
 function checkAliveAndRestart() {
-	console.log('checking alive...');
+	console.log('level=debug msg="checking alive..."');
 	// fetching a random guild to see if the bot is still connected, if this results in an error => bot is dead 🕯️
 	client.fetchGuildPreview('1058787785030500492').catch((error) => {
 		// Set interval to keep checking every 5 seconds
@@ -222,6 +141,8 @@ function checkAliveAndRestart() {
 			console.log('level=info msg="successfully reconnected!"');
 		});
 	}).then(() => {
+		// Logging
+		console.log('level=debug msg="still alive!"');
 		// If bot is alive, reset check time back to 30 seconds
 		checkAliveInterval = 30 * 1000;
 	});
