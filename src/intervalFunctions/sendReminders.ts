@@ -54,7 +54,7 @@ function sendReminder(reminder: CreateReminder) {
 			}
 		}
 
-		const text = discordTags.join('\n');
+		const text = 'Reminder: ' + reminder.reminderContent + '\n' + discordTags.join('\n');
 
 
 		// Send response
@@ -71,7 +71,7 @@ function sendReminder(reminder: CreateReminder) {
 		});
 	} else {
 		for (const receiverId of reminder.receiverIds) {
-			const text = 'Reminder: ';
+			const text = 'Reminder: ' + reminder.reminderContent;
 			// Send response
 			client.users.send(receiverId,
 				{ content: text,
