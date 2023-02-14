@@ -63,10 +63,8 @@ function sendReminders() {
 	const start = performance.now();
 	findDueReminders().then((reminders) => {
 		console.log('level=debug msg="all due reminders" data="' + stringify(reminders) + '"');
-		const reminderIds = reminders.map(reminder => reminder._id);
 		for (const reminder of reminders) {
 			sendReminder(reminder);
-			setRemindersDone(reminderIds);
 		}
 
 		// Stop timer
@@ -114,6 +112,7 @@ function sendReminder(reminder: CreateReminder) {
 				],
 			}).then(msg => {
 			console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" delivery=channel mentions="' + msg.mentions.parsedUsers + '"');
+			setRemindersDone([reminder._id]);
 		}).catch((e) => {
 			console.log('level=error state=sendReminder param="' + stringify(reminder) + '" msg="couldn\'t send message (in channel)" id="' + channel + '" error="' + stringify(e) + '"');
 		});
@@ -128,6 +127,7 @@ function sendReminder(reminder: CreateReminder) {
 					],
 				}).then(msg => {
 				console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" id="' + receiverId + '" delivery=DM mentions="' + msg.mentions.parsedUsers + '"');
+				setRemindersDone([reminder._id]);
 				// maybe add buttons to delete reminder
 			}).catch((e) => {
 				console.log('level=error state=sendReminder param="' + stringify(reminder) + '" msg="couldn\'t send message (in DM)" id="' + receiverId + '" error="' + stringify(e) + '"');
@@ -189,7 +189,10 @@ client.on('interactionCreate', async interaction => {
 
 
 // Log in to Discord with your client's token
+const start = performance.now();
 client.login(process.env['TOKEN']);
+const end = performance.now();
+console.log('level=info msg="logging in took" data=' + (end - start) + 'ms');
 
 
 // Function section, will be moved
