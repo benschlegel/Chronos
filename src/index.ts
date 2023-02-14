@@ -7,6 +7,10 @@ import { CreateReminder } from './utils/DBTypes';
 import { addReceiverToReminder, deleteOldReminders, findAndToggleDelivery, findDueReminders, findReminderById, getReminderDate, isUserReminderOwner, isUserReminderParticipant, removeUserFromReminder, setRemindersDone } from './utils/databaseAcces';
 import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify } from './functions';
 import { OriginalReminderEmbed } from './components/embeds';
+import { refreshReminder } from './buttonEvents/refreshReminder';
+import { addRemindee } from './buttonEvents/addRemindee';
+import { cancelReminder } from './buttonEvents/cancelReminder';
+import { toggleDelivery } from './buttonEvents/toggleDelivery';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
@@ -199,161 +203,6 @@ const start = performance.now();
 client.login(process.env['TOKEN']);
 const end = performance.now();
 console.log('level=info msg="login in took" data=' + (end - start) + 'ms');
-
-// Function section, will be moved
-
-async function addRemindee(interaction: ButtonInteraction<CacheType>) {
-	// Check if used in '/show', parse messageId from footer
-	const receivedEmbed = interaction.message.embeds[0];
-	const embed = EmbedBuilder.from(receivedEmbed);
-
-	// Database access
-	let messageId = interaction.message?.id as string;
-	if (embed.data.footer?.text) {
-		messageId = embed.data.footer.text;
-	}
-	const userId = interaction.user.id;
-
-	// Add to db
-	await addReceiverToReminder(messageId, userId);
-	await interaction.reply({ content: ':white_check_mark: You will be reminded of this.', ephemeral: true });
-}
-
-async function toggleDelivery(interaction: ButtonInteraction<CacheType>) {
-	if (!interaction.message.editable) {
-		await interaction.reply({ content: '❌ Bot does not have permissions in this channel.', ephemeral: true });
-		return;
-	}
-	const receivedEmbed = interaction.message.embeds[0];
-	const embed = EmbedBuilder.from(receivedEmbed);
-	let messageId = interaction.message?.id as string;
-	if (embed.data.footer?.text) {
-		messageId = embed.data.footer.text;
-	}
-	const userId = interaction.user.id;
-
-	// Check permissions
-	const isOwner = await isUserReminderOwner(messageId, userId);
-	if (!isOwner) {
-		interaction.reply({ content: ':x: You are not the owner of the reminder, did not delete.', ephemeral: true });
-		return;
-	}
-
-	const sendInOriginalChannel = await findAndToggleDelivery(messageId);
-
-	interaction.message.edit({ content: getReminderHeaderText(userId, sendInOriginalChannel), allowedMentions: { users: [] } }).catch(() => {
-		console.log('level=error msg="couldn\'t use button (missing permissions)"');
-	});
-	interaction.deferUpdate();
-}
-
-async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
-	if (!interaction.message.editable) {
-		await interaction.reply({ content: '❌ Bot does not have permissions in this channel.', ephemeral: true });
-		return;
-	}
-
-	// Check if used in '/show', parse messageId from footer
-	const receivedEmbed = interaction.message.embeds[0];
-	const embed = EmbedBuilder.from(receivedEmbed);
-
-	let messageId = interaction.message?.id as string;
-	if (embed.data.footer?.text) {
-		messageId = embed.data.footer.text;
-	}
-	const userId = interaction.user.id;
-
-	// Check permissions
-	const isOwner = await isUserReminderOwner(messageId, userId);
-	if (!isOwner) {
-		// If user isnt the owner and also doesnt participate, return error message
-		const isParticipant = await isUserReminderParticipant(messageId, userId);
-		if (!isParticipant) {
-			interaction.reply({ content: ':x: You do not participate, did not remove you.', ephemeral: true });
-			return;
-		} else {
-			// If user isn't owner but does participate, remove user from reminder
-			await removeUserFromReminder(messageId, userId);
-			interaction.reply({ content: ':white_check_mark: Successfully removed you from this reminder.', ephemeral: true });
-			return;
-		}
-	}
-
-	// If user is the owner, delete reminder
-	// Clear to db
-	// TODO: update and get in same db call
-	await setRemindersDone([messageId]);
-
-	const reminder = await findReminderById(messageId);
-	if (!reminder) {
-		console.log('level=error msg="no reminder found." state="cancelReminder" param="' + messageId + '"');
-		return;
-	}
-	const date = reminder.reminderDate;
-
-	// Edit embed
-	const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
-		.addFields(
-			{ name: '⏳ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
-			{ name: '\u200B', value: '\u200B' },
-			{ name:  'Date', value: '📅 ' + formatDate(date) },
-			{ name: '\u200B', value: '\u200B' },
-			{ name: 'Canceled', value: '❌ This reminder has been canceled' },
-
-		)
-		.setTimestamp(new Date());
-
-	interaction.message.edit({ embeds: [reminderEmbed], components: [], allowedMentions: { users: [] } }).catch(() => {
-		console.log('level=error msg="couldn\'t use button (missing permissions)" state="cancelReminder"');
-	});
-	interaction.deferUpdate();
-}
-
-async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
-	if (!interaction.message.editable) {
-		await interaction.reply({ content: '❌ Bot does not have permissions in this channel.', ephemeral: true });
-		console.log('level=trace button="refreshReminder" error="Bot does not have permissions in this channel." channel="' + interaction.channelId + '"');
-		return;
-	}
-
-	// Check if used in '/show', parse messageId from footer
-	const receivedEmbed = interaction.message.embeds[0];
-	const embed = EmbedBuilder.from(receivedEmbed);
-
-	let messageId = interaction.message?.id as string;
-	let isOriginalMessage = true;
-	if (embed.data.footer?.text) {
-		messageId = embed.data.footer.text;
-		isOriginalMessage = false;
-	}
-	const userId = interaction.user.id;
-
-	const reminder = await findReminderById(messageId);
-	if (!reminder) {
-		console.log('level=error msg="no reminder found." state="refreshReminder" param="' + messageId + '"');
-		return;
-	}
-	const date = reminder.reminderDate;
-
-
-	const time = formattedDateTimeDifference(date);
-
-	const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
-		.addFields(
-			{ name: '⏳ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
-			{ name: '\u200B', value: '\u200B' },
-			{ name:  'Date', value: '📅 ' + formatDate(date) },
-			{ name: 'In', value: '🗓️ ' + time },
-		)
-		.setTimestamp(new Date());
-
-	if (!isOriginalMessage) {
-		reminderEmbed.setFooter({ text: messageId	 });
-	}
-
-	interaction.message.edit({ embeds: [reminderEmbed], allowedMentions: { parse: [] } });
-	interaction.deferUpdate();
-}
 
 function checkAliveAndRestart() {
 	console.log('checking alive...');
