@@ -102,7 +102,7 @@ const command : SlashCommand = {
 				newReminder.sendInOriginalChannel = true;
 			}
 
-			console.log('level=info msg="creating new reminder" data="' + JSON.stringify(newReminder).replaceAll('"', '\'') + '" user="' + interaction.user.username + '"');
+			console.log('level=info msg="creating new reminder" dateText="' + dateText + '" data="' + JSON.stringify(newReminder).replaceAll('"', '\'') + '" user="' + interaction.user.username + '"');
 			createReminder(newReminder);
 		});
 	},
