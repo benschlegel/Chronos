@@ -5,7 +5,7 @@ import { componentParamType, SlashCommand } from '../types';
 import * as chrono from 'chrono-node';
 import { createReminder } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
-import { formatDate, formattedDateTimeDifference, getReminderHeaderText } from '../functions';
+import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify } from '../functions';
 
 
 // Name of options
@@ -29,9 +29,11 @@ const command : SlashCommand = {
 				.setRequired(false)),
 
 	async execute(interaction: ChatInputCommandInteraction) {
+		// Logging
 		const reminder = interaction.options.get(optionTitle)?.value as string;
 		const mention = interaction.options.get(optionMention)?.value as string;
 		const commandUserId = interaction.user.id;
+		console.log('level=trace command="/remindme" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
 
 		const chronoResult = chrono.parse(reminder);
 
@@ -79,7 +81,7 @@ const command : SlashCommand = {
 			fetchReply: true,
 			allowedMentions: { parse: [] },
 		}).catch((err) => {
-			console.log('level=error msg="couldn\'t send command reply." state="remindme" dmBased="' + isDMBased + '" error="' + JSON.stringify(err).replaceAll('"', '\'') + '"');
+			console.log('level=error msg="couldn\'t send command reply." state="remindme" dmBased="' + isDMBased + '" error="' + stringify(err) + '"');
 		}).then(message => {
 			if (!message) {
 				return;
@@ -100,7 +102,7 @@ const command : SlashCommand = {
 				newReminder.sendInOriginalChannel = true;
 			}
 
-			console.log('level=info msg="creating new reminder" data="' + JSON.stringify(newReminder).replaceAll('"', '\'') + '"');
+			console.log('level=info msg="creating new reminder" data="' + JSON.stringify(newReminder).replaceAll('"', '\'') + '" user="' + interaction.user.username + '"');
 			createReminder(newReminder);
 		});
 	},

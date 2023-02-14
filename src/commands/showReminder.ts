@@ -3,7 +3,7 @@ import { getAllUserReminders } from '../utils/databaseAcces';
 import { buttonRow1, buttonRow1DMShow, buttonRow2 } from '../components/buttons';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { componentParamType, SlashCommand } from '../types';
-import { formatDate, formattedDateTimeDifference, getReminderHeaderText } from '../functions';
+import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify } from '../functions';
 
 
 // Name of options
@@ -28,6 +28,8 @@ const command : SlashCommand = {
 
 			// User facing indizes start at 1, substract one to get array index
 			const index = (interaction.options.get(optionIndexTitle)?.value as number) - 1;
+			console.log('level=trace command="/showReminders" param="' + index + '" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
+
 			// Get all reminders
 			const reminders = await getAllUserReminders(commandUserId);
 			if (index > reminders.length - 1) {
@@ -67,7 +69,7 @@ const command : SlashCommand = {
 				allowedMentions: { parse: [] },
 			});
 		} catch (err) {
-			console.log('level=error command="/showReminder" msg="' + JSON.stringify(err).replaceAll('"', '\'') + '"');
+			console.log('level=error command="/showReminder" msg="' + stringify(err) + '"');
 		}
 	},
 };

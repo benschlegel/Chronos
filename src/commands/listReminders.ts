@@ -3,7 +3,7 @@ import { allUserRemindersMax, getAllUserReminders } from '../utils/databaseAcces
 import { buttonRow1, buttonRow2 } from '../components/buttons';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { SlashCommand } from '../types';
-import { formatDate, getEmojiFromIndex } from '../functions';
+import { formatDate, getEmojiFromIndex, stringify } from '../functions';
 
 
 // Name of options
@@ -18,6 +18,8 @@ const command : SlashCommand = {
 		//
 		try {
 			const commandUserId = interaction.user.id;
+
+			console.log('level=trace command="/listReminders" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
 			// Get all reminders
 			const reminders = await getAllUserReminders(commandUserId);
 
@@ -63,7 +65,7 @@ const command : SlashCommand = {
 				fetchReply: true,
 			});
 		} catch (err) {
-			console.log('level=error command="/listReminders" error="' + JSON.stringify(err).replaceAll('"', '\'') + '"');
+			console.log('level=error command="/listReminders" error="' + stringify(err) + '"');
 		}
 	},
 };

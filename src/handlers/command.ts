@@ -4,6 +4,7 @@ import { REST } from '@discordjs/rest';
 import { readdirSync } from 'fs';
 import { join } from 'path';
 import { SlashCommand } from '../types';
+import { stringify } from '../functions';
 const process = require('process');
 
 module.exports = (client : Client) => {
@@ -34,7 +35,7 @@ module.exports = (client : Client) => {
 			console.log(`level=info msg="Successfully reloaded ${data.length} application (/) commands."`);
 		} catch (error) {
 			// And of course, make sure you catch and log any errors!
-			console.log('level=error msg="something went wrong while executing a command" error="' + JSON.stringify(error).replaceAll('"', '\'') + '"');
+			console.log('level=error msg="something went wrong while executing a command" error="' + stringify(error) + '"');
 		}
 	})();
 };

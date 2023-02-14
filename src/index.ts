@@ -5,7 +5,7 @@ import { readdirSync } from 'fs';
 import { join } from 'path';
 import { CreateReminder } from './utils/DBTypes';
 import { addReceiverToReminder, deleteOldReminders, findAndToggleDelivery, findDueReminders, findReminderById, getReminderDate, isUserReminderOwner, isUserReminderParticipant, removeUserFromReminder, setRemindersDone } from './utils/databaseAcces';
-import { formatDate, formattedDateTimeDifference, getReminderHeaderText } from './functions';
+import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify } from './functions';
 import { OriginalReminderEmbed } from './components/embeds';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -62,7 +62,7 @@ function sendReminders() {
 	// Start timer
 	const start = performance.now();
 	findDueReminders().then((reminders) => {
-		console.log('level=debug msg="all due reminders" data="', JSON.stringify(reminders).replaceAll('"', '\'') + '"');
+		console.log('level=debug msg="all due reminders" data="' + stringify(reminders) + '"');
 		const reminderIds = reminders.map(reminder => reminder._id);
 		for (const reminder of reminders) {
 			sendReminder(reminder);
@@ -105,6 +105,7 @@ function sendReminder(reminder: CreateReminder) {
 
 		const text = discordTags.join('\n');
 
+
 		// Send response
 		channel.send(
 			{ content: text,
@@ -112,14 +113,13 @@ function sendReminder(reminder: CreateReminder) {
 					reminderEmbed,
 				],
 			}).then(msg => {
-			// maybe add buttons to delete reminder
+			console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" delivery=channel mentions="' + msg.mentions.parsedUsers + '"');
 		}).catch((e) => {
-			console.log('level=error state=sendReminder param="' + JSON.stringify(reminder).replaceAll('"', '\'') + '" msg="couldn\'t send message (in channel)" id="' + channel + '" error="' + JSON.stringify(e).replaceAll('"', '\'') + '"');
+			console.log('level=error state=sendReminder param="' + stringify(reminder) + '" msg="couldn\'t send message (in channel)" id="' + channel + '" error="' + stringify(e) + '"');
 		});
 	} else {
 		for (const receiverId of reminder.receiverIds) {
 			const text = 'Reminder: ';
-
 			// Send response
 			client.users.send(receiverId,
 				{ content: text,
@@ -127,9 +127,10 @@ function sendReminder(reminder: CreateReminder) {
 						reminderEmbed,
 					],
 				}).then(msg => {
+				console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" id="' + receiverId + '" delivery=DM mentions="' + msg.mentions.parsedUsers + '"');
 				// maybe add buttons to delete reminder
 			}).catch((e) => {
-				console.log('level=error state=sendReminder param="' + JSON.stringify(reminder).replaceAll('"', '\'') + '" msg="couldn\'t send message (in DM)" id="' + receiverId + '" error="' + JSON.stringify(e).replaceAll('"', '\'') + '"');
+				console.log('level=error state=sendReminder param="' + stringify(reminder) + '" msg="couldn\'t send message (in DM)" id="' + receiverId + '" error="' + stringify(e) + '"');
 			});
 		}
 	}
@@ -143,6 +144,10 @@ const handlersDir = join(__dirname, './handlers');
 readdirSync(handlersDir).forEach(handler => {
 	// eslint-disable-next-line @typescript-eslint/no-var-requires
 	require(`${handlersDir}/${handler}`)(client);
+});
+
+client.on('debug', (message) => {
+	console.log('level=trace msg="' + stringify(message) + '"');
 });
 
 client.on('interactionCreate', async interaction => {
@@ -299,6 +304,7 @@ async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
 async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
 	if (!interaction.message.editable) {
 		await interaction.reply({ content: '❌ Bot does not have permissions in this channel.', ephemeral: true });
+		console.log('level=trace button="refreshReminder" error="Bot does not have permissions in this channel." channel="' + interaction.channelId + '"');
 		return;
 	}
 

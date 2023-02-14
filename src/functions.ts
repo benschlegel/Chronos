@@ -175,6 +175,15 @@ function msToMHDMY(ms: number) {
 
 }
 
+/**
+ * Stringifies input
+ * @param input what to stringify
+ * @returns stringified result (replaces " with ')
+ */
+export function stringify(input: any) {
+	return JSON.stringify(input).replaceAll('"', '\'');
+}
+
 export function randomIntFromInterval(min: number, max: number) { // min and max included
 	return Math.floor(Math.random() * (max - min + 1) + min);
 }
