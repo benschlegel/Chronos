@@ -16,10 +16,13 @@ const process = require('process');
 const currSeconds = new Date().getSeconds();
 
 // 60 - currSeconds to get seconds until full minute
-// multiply by 1000 to get ms and add 1000ms to make filtering db easier
-const timeout = ((60 - currSeconds) * 1000) + 1000;
+// multiply by 1000 to get ms and add 80ms to make filtering db easier
+const timeout = ((60 - currSeconds) * 1000) + 80;
 const reminderInterval = 60 * 1000;
 const deleteInterval = 60 * 10 * 1000;
+let checkAliveInterval = 30 * 1000;
+
+// Uncomment this for testing purposes
 // const interval = 20 * 1000;
 // const timeout = 1000;
 console.log('level=debug msg="server startup waiting" data="' + timeout + '"');
@@ -35,6 +38,7 @@ setTimeout(() => {
 }, timeout);
 
 setInterval(deleteReminders, deleteInterval);
+setInterval(checkAliveAndRestart, checkAliveInterval);
 
 // Create a new client instance
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.DirectMessages, GatewayIntentBits.DirectMessageReactions, IntentsBitField.Flags.DirectMessages, IntentsBitField.Flags.DirectMessageReactions], partials: [Partials.Channel] });
@@ -43,8 +47,10 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 // We use 'c' for the event parameter to keep it separate from the already defined 'client'
 client.once(Events.ClientReady, c => {
 	console.log(`level=info msg="Ready! Logged in as ${c.user.tag}"`);
-	console.log('level=info msg="sendreminder interval" data="' + reminderInterval + 'ms"');
-	console.log('level=info msg="delete interval" data="' + deleteInterval + 'ms"');
+	console.log('level=info type=config msg="sendreminder interval" data="' + reminderInterval + 'ms"');
+	console.log('level=info type=config msg="delete interval" data="' + deleteInterval + 'ms"');
+	console.log('level=info type=config msg="check alive and restart interval" data="' + checkAliveInterval + 'ms"');
+
 	client.user?.setActivity('/remindme');
 });
 
@@ -147,7 +153,7 @@ readdirSync(handlersDir).forEach(handler => {
 });
 
 client.on('debug', (message) => {
-	console.log('level=trace msg="' + stringify(message) + '"');
+	console.log('level=trace type=clientDebug msg="' + stringify(message) + '"');
 });
 
 client.on('interactionCreate', async interaction => {
@@ -192,8 +198,7 @@ client.on('interactionCreate', async interaction => {
 const start = performance.now();
 client.login(process.env['TOKEN']);
 const end = performance.now();
-console.log('level=info msg="logging in took" data=' + (end - start) + 'ms');
-
+console.log('level=info msg="login in took" data=' + (end - start) + 'ms');
 
 // Function section, will be moved
 
@@ -348,4 +353,27 @@ async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
 
 	interaction.message.edit({ embeds: [reminderEmbed], allowedMentions: { parse: [] } });
 	interaction.deferUpdate();
+}
+
+function checkAliveAndRestart() {
+	console.log('checking alive...');
+	// fetching a random guild to see if the bot is still connected, if this results in an error => bot is dead 🕯️
+	client.fetchGuildPreview('1058787785030500492').catch((error) => {
+		// Set interval to keep checking every 5 seconds
+		checkAliveInterval = 5000;
+
+		// Logging
+		console.log('level=error msg="bot disconnected!" error="' + stringify(error) + '"');
+		console.log('level=info msg="attempting to reconnect..."');
+
+		// Attempt new login, log depending on success
+		client.login(process.env['TOKEN']).catch((err) => {
+			console.log('level=error msg="failed to reconnect!" error="' + stringify(err) + '"');
+		}).then(() => {
+			console.log('level=info msg="successfully reconnected!"');
+		});
+	}).then(() => {
+		// If bot is alive, reset check time back to 30 seconds
+		checkAliveInterval = 30 * 1000;
+	});
 }
