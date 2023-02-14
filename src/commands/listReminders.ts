@@ -1,6 +1,5 @@
 import { APIEmbedField, ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
 import { allUserRemindersMax, getAllUserReminders } from '../utils/databaseAcces';
-import { buttonRow1, buttonRow2 } from '../components/buttons';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { SlashCommand } from '../types';
 import { formatDate, getEmojiFromIndex, stringify } from '../functions';
@@ -57,7 +56,7 @@ const command : SlashCommand = {
 			}
 
 
-			const message = await interaction.reply({
+			await interaction.reply({
 				content: text,
 				embeds: [
 					listEmbed,

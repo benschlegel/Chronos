@@ -1,12 +1,10 @@
 // Require the necessary discord.js classes
-import { ActionRowBuilder, APIEmbed, APIEmbedField, ButtonInteraction, CacheType, Client, Collection, EmbedBuilder, Events, GatewayIntentBits, IntentsBitField, InteractionType, JSONEncodable, ModalActionRowComponentBuilder, ModalBuilder, Partials, TextChannel, TextInputBuilder, TextInputStyle } from 'discord.js';
+import { Client, Collection, Events, GatewayIntentBits, IntentsBitField, InteractionType, Partials } from 'discord.js';
 import { ButtonCustomID, ModalCustomID, SlashCommand } from './types';
 import { readdirSync } from 'fs';
 import { join } from 'path';
-import { CreateReminder } from './utils/DBTypes';
-import { addReceiverToReminder, deleteOldReminders, findAndToggleDelivery, findDueReminders, findReminderById, getReminderDate, isUserReminderOwner, isUserReminderParticipant, removeUserFromReminder, setRemindersDone } from './utils/databaseAcces';
-import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify } from './functions';
-import { OriginalReminderEmbed } from './components/embeds';
+
+import { stringify } from './functions';
 import { refreshReminder } from './buttonEvents/refreshReminder';
 import { addRemindee } from './buttonEvents/addRemindee';
 import { cancelReminder } from './buttonEvents/cancelReminder';
