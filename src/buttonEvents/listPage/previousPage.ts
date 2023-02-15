@@ -1,5 +1,6 @@
 import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
-import { listButtonRow2 } from '../../components/buttons';
+import { componentParamType } from '../../types';
+import { listButtonRow2, listButtonRow2DisablePrev } from '../../components/buttons';
 import { OriginalReminderEmbed } from '../../components/embeds';
 import { remindersToEmbedFields, getReminderListFooterText, stringify } from '../../functions';
 import { allUserRemindersMax, getallUserRemindersPage } from '../../utils/databaseAcces';
@@ -53,13 +54,21 @@ export async function previousPage(interaction: ButtonInteraction<CacheType>) {
 		listEmbed.setFooter({ text: footerText });
 	}
 
+	// Add correct button row
+	const components: componentParamType = [];
+	if (newPageIndex === 1) {
+		components.push(listButtonRow2DisablePrev);
+	} else {
+		components.push(listButtonRow2);
+	}
+
 	// Send final reply
 	interaction.message.edit({
 		content: text,
 		embeds: [
 			listEmbed,
 		],
-		components: [listButtonRow2],
+		components: components,
 	}).catch(err => {
 		console.log('level=error button="prevPage" username="' + interaction.user.username + '" error="' + stringify(err) + '"');
 	});

@@ -94,3 +94,67 @@ export const listButtonRow2 = new ActionRowBuilder<ButtonBuilder>()
 			.setEmoji('🔄')
 			.setStyle(ButtonStyle.Secondary),
 	);
+
+export const listButtonRow2DisableNext = new ActionRowBuilder<ButtonBuilder>()
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(prevPageID)
+			.setEmoji('⬅️')
+			.setStyle(ButtonStyle.Secondary),
+	)
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(nextPageID)
+			.setEmoji('➡️')
+			.setStyle(ButtonStyle.Secondary)
+			.setDisabled(true),
+	)
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(refreshPageID)
+			.setEmoji('🔄')
+			.setStyle(ButtonStyle.Secondary),
+	);
+
+export const listButtonRow2DisablePrev = new ActionRowBuilder<ButtonBuilder>()
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(prevPageID)
+			.setEmoji('⬅️')
+			.setStyle(ButtonStyle.Secondary)
+			.setDisabled(true),
+	)
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(nextPageID)
+			.setEmoji('➡️')
+			.setStyle(ButtonStyle.Secondary),
+	)
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(refreshPageID)
+			.setEmoji('🔄')
+			.setStyle(ButtonStyle.Secondary),
+	);
+
+export const listButtonRow2DisablePrevNext = new ActionRowBuilder<ButtonBuilder>()
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(prevPageID)
+			.setEmoji('⬅️')
+			.setStyle(ButtonStyle.Secondary)
+			.setDisabled(true),
+	)
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(nextPageID)
+			.setEmoji('➡️')
+			.setStyle(ButtonStyle.Secondary)
+			.setDisabled(true),
+	)
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(refreshPageID)
+			.setEmoji('🔄')
+			.setStyle(ButtonStyle.Secondary),
+	);

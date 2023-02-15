@@ -1,9 +1,9 @@
 import { APIEmbedField, ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
 import { allUserRemindersMax, getAllUserReminders, getallUserRemindersPage } from '../utils/databaseAcces';
 import { OriginalReminderEmbed } from '../components/embeds';
-import { SlashCommand } from '../types';
+import { componentParamType, SlashCommand } from '../types';
 import { formatDate, getEmojiFromIndex, getReminderListFooterText, remindersToEmbedFields, stringify } from '../functions';
-import { listButtonRow2 } from '../components/buttons';
+import { listButtonRow2, listButtonRow2DisableNext, listButtonRow2DisablePrev, listButtonRow2DisablePrevNext } from '../components/buttons';
 
 
 // Name of options
@@ -39,13 +39,22 @@ const command : SlashCommand = {
 				listEmbed.setFooter({ text: footerText });
 			}
 
+			// Add correct button row
+			// TODO: only add refresh button if empty
+			const components: componentParamType = [];
+			if (maxReminderPages === 1) {
+				components.push(listButtonRow2DisablePrevNext);
+			} else if (maxReminderPages !== 0) {
+				components.push(listButtonRow2DisablePrev);
+			}
+
 			// Send final reply
 			await interaction.reply({
 				content: text,
 				embeds: [
 					listEmbed,
 				],
-				components: [listButtonRow2],
+				components: components,
 				fetchReply: true,
 			}).catch(err => {
 				console.log('level=error command="/listReminders" error="' + stringify(err) + '"');
