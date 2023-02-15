@@ -3,6 +3,7 @@ import { allUserRemindersMax, getAllUserReminders } from '../utils/databaseAcces
 import { OriginalReminderEmbed } from '../components/embeds';
 import { SlashCommand } from '../types';
 import { formatDate, getEmojiFromIndex, stringify } from '../functions';
+import { listButtonRow2 } from '../components/buttons';
 
 
 // Name of options
@@ -61,6 +62,7 @@ const command : SlashCommand = {
 				embeds: [
 					listEmbed,
 				],
+				components: [listButtonRow2],
 				fetchReply: true,
 			});
 		} catch (err) {

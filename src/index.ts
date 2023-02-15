@@ -12,6 +12,9 @@ import { toggleDelivery } from './buttonEvents/toggleDelivery';
 import { deleteReminders } from './intervalFunctions/deleteReminders';
 import { sendReminders } from './intervalFunctions/sendReminders';
 import { editReminder } from './buttonEvents/editReminder';
+import { previousPage } from './buttonEvents/listPage/previousPage';
+import { nextPage } from './buttonEvents/listPage/nextPage';
+import { refreshList } from './buttonEvents/listPage/refreshList';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
@@ -90,6 +93,12 @@ client.on('interactionCreate', async interaction => {
 			await cancelReminder(interaction);
 		} else if (interaction.customId === 'refresh-reminder' as ButtonCustomID) {
 			await refreshReminder(interaction);
+		} else if (interaction.customId === 'previous-page' as ButtonCustomID) {
+			await previousPage(interaction);
+		} else if (interaction.customId === 'next-page' as ButtonCustomID) {
+			await nextPage(interaction);
+		} else if (interaction.customId === 'refresh-page' as ButtonCustomID) {
+			await refreshList(interaction);
 		}
 	}
 
