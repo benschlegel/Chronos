@@ -1,5 +1,6 @@
 import chalk from 'chalk';
-import { GuildMember, PermissionFlagsBits, PermissionResolvable, TextChannel } from 'discord.js';
+import { APIEmbedField, GuildMember, PermissionFlagsBits, PermissionResolvable, TextChannel } from 'discord.js';
+import { CreateReminder } from './utils/DBTypes';
 
 export const MAX_ITEMS_PER_PAGE = 4;
 
@@ -94,6 +95,45 @@ export function getReminderHeaderText(userId: string, sendInOriginalChannel: boo
 		headerText += '✉️ This reminder will be delivered via DM.';
 	}
 	return headerText;
+}
+
+export function remindersToEmbedFields(reminders: CreateReminder[], currentPage: number): APIEmbedField[] {
+	// Generate all fields
+	const fields: APIEmbedField[] = [
+		{ name: '📚 Reminders:', value: 'Your active reminders:' },
+		{ name: '\u200B', value: '\u200B' },
+	];
+
+	if (reminders.length === 0) {
+		fields.push({ name: 'Info', value: 'use `/remindme` to start new reminders.' });
+	} else {
+		// Add reminder entries
+		for (let i = 0; i < reminders.length; i++) {
+			const value = '`' + reminders[i].reminderContent + '`\n' + '*' + formatDate(reminders[i].reminderDate) + '*';
+
+			// Add page to get correct emoji index
+			// e.g. first entry on page 2 should be "5", if MAX_PER_PAGE is set to 4
+
+			// currentPage - 1 to start count at 1
+			// e.g. first entry on first page: (1-1) * 4 + 0 => index 0
+			const emojiIndex = ((currentPage - 1) * MAX_ITEMS_PER_PAGE) + i;
+			fields.push({ name: getEmojiFromIndex(emojiIndex) + ' Reminder', value: value });
+		}
+	}
+
+	return fields;
+}
+
+/**
+ * Returns footer text (e.g. "Page 1/2")
+ * @param userId which user to get footerText for
+ * @param newPageIndex what the new page index should be
+ * @returns formatted footer text
+ */
+export async function getReminderListFooterText(userId: string, newPageIndex: number, maxReminders: number) {
+	let footerText = 'Page ' + newPageIndex + '/';
+	footerText += maxReminders;
+	return footerText;
 }
 
 /**

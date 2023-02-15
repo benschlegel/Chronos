@@ -2,7 +2,7 @@ import { APIEmbedField, ChatInputCommandInteraction, EmbedBuilder, SlashCommandB
 import { allUserRemindersMax, getAllUserReminders, getallUserRemindersPage } from '../utils/databaseAcces';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { SlashCommand } from '../types';
-import { formatDate, getEmojiFromIndex, stringify } from '../functions';
+import { formatDate, getEmojiFromIndex, getReminderListFooterText, remindersToEmbedFields, stringify } from '../functions';
 import { listButtonRow2 } from '../components/buttons';
 
 
@@ -25,26 +25,10 @@ const command : SlashCommand = {
 
 			// Generate response
 			const text = 'These are all your active reminders:';
+			const fields = remindersToEmbedFields(reminders, 1);
 
-			// Generate all fields
-			const fields: APIEmbedField[] = [
-				{ name: '📚 Reminders:', value: 'Your active reminders:' },
-				{ name: '\u200B', value: '\u200B' },
-			];
-
-			if (reminders.length === 0) {
-				fields.push({ name: 'Info', value: 'use `/remindme` to start new reminders.' });
-			} else {
-				// Add reminder entries
-				for (let i = 0; i < reminders.length; i++) {
-					const value = '`' + reminders[i].reminderContent + '`\n' + '*' + formatDate(reminders[i].reminderDate) + '*';
-					fields.push({ name: getEmojiFromIndex(i) + ' Reminder', value: value });
-				}
-			}
-
-			let footerText = 'Page 1/';
 			const maxReminderPages = await allUserRemindersMax(commandUserId);
-			footerText += maxReminderPages;
+			const footerText = await getReminderListFooterText(commandUserId, 1, maxReminderPages);
 
 			// Generate embed
 			const listEmbed = EmbedBuilder.from(OriginalReminderEmbed)
@@ -63,6 +47,8 @@ const command : SlashCommand = {
 				],
 				components: [listButtonRow2],
 				fetchReply: true,
+			}).catch(err => {
+				console.log('level=error command="/listReminders" error="' + stringify(err) + '"');
 			});
 		} catch (err) {
 			console.log('level=error command="/listReminders" error="' + stringify(err) + '"');
