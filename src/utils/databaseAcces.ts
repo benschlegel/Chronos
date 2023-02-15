@@ -1,4 +1,4 @@
-import { MongoClient } from 'mongodb';
+import { MongoClient, WithId } from 'mongodb';
 import { MAX_ITEMS_PER_PAGE } from '../functions';
 import { CreateReminder } from './DBTypes';
 
@@ -121,6 +121,24 @@ export async function allUserRemindersMax(id: string) {
 
 	const maxPages = Math.ceil(totalReminderCount / MAX_ITEMS_PER_PAGE);
 	return maxPages;
+}
+
+/**
+ * Get a page of all user reminders (used in /list-reminders, pagination)
+ * @param pageIndex index of the page to get(starting at 1)
+ * @param userId which user to get reminders
+ * @returns all reminders on the specified page (or empty array if invalid index)
+ */
+export async function getallUserRemindersPage(pageIndex: number, userId: string): Promise<WithId<CreateReminder>[]> {
+	const maxPages = await allUserRemindersMax(userId);
+	if (pageIndex < 1 || pageIndex > maxPages) {
+		return [];
+	}
+
+	return await reminderCollection.find(
+		{ receiverIds: userId, isComplete: false },
+		{ sort: { reminderDate: 'asc' } },
+	).skip(pageIndex * MAX_ITEMS_PER_PAGE).toArray();
 }
 
 /**

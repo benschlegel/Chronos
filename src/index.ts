@@ -139,7 +139,7 @@ function checkAliveAndRestart() {
 		});
 	}).then(() => {
 		// Logging
-		console.log('level=debug msg="still alive!" localTime="' + new Date().getTime() + '"');
+		console.log('level=debug msg="still alive!" localTime="' + new Date().toLocaleString() + '"');
 		// If bot is alive, reset check time back to 30 seconds
 		checkAliveInterval = 30 * 1000;
 	});

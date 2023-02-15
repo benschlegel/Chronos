@@ -10,6 +10,9 @@ const editReminderID: ButtonCustomID = 'edit-reminder';
 const cancelReminderID: ButtonCustomID = 'cancel-reminder';
 const toggleDeliveryID: ButtonCustomID = 'toggle-delivery';
 const refreshReminderID: ButtonCustomID = 'refresh-reminder';
+const prevPageID: ButtonCustomID = 'previous-page';
+const nextPageID: ButtonCustomID = 'next-page';
+const refreshPageID: ButtonCustomID = 'refresh-page';
 export const buttonRow1 = new ActionRowBuilder<ButtonBuilder>()
 	.addComponents(
 		new ButtonBuilder()
@@ -68,6 +71,26 @@ export const buttonRow2 = new ActionRowBuilder<ButtonBuilder>()
 	.addComponents(
 		new ButtonBuilder()
 			.setCustomId(refreshReminderID)
+			.setEmoji('🔄')
+			.setStyle(ButtonStyle.Secondary),
+	);
+
+export const listButtonRow2 = new ActionRowBuilder<ButtonBuilder>()
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(prevPageID)
+			.setEmoji('⬅️')
+			.setStyle(ButtonStyle.Secondary),
+	)
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(nextPageID)
+			.setEmoji('➡️')
+			.setStyle(ButtonStyle.Secondary),
+	)
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(refreshPageID)
 			.setEmoji('🔄')
 			.setStyle(ButtonStyle.Secondary),
 	);

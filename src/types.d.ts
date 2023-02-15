@@ -46,7 +46,8 @@ declare module 'discord.js' {
     }
 }
 
-export type ButtonCustomID = 'add-remindee' | 'edit-reminder' | 'cancel-reminder' | 'toggle-delivery' | 'refresh-reminder';
+export type ButtonCustomID = 'add-remindee' | 'edit-reminder' | 'cancel-reminder' | 'toggle-delivery' | 'refresh-reminder'
+                            | 'previous-page' | 'next-page' | 'refresh-page';
 
 export type ModalCustomID = 'text-option-modal'
 
