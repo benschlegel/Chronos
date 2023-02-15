@@ -122,7 +122,6 @@ console.log('level=info msg="login in took" data=' + (end - start) + 'ms');
 
 // Maybe move this to /intervalFunctions, see if exporting client works (+ find way to change checkAliveInterval)
 function checkAliveAndRestart() {
-	console.log('level=debug msg="checking alive..."');
 	// fetching a random guild to see if the bot is still connected, if this results in an error => bot is dead 🕯️
 	client.fetchGuildPreview('1058787785030500492').catch((error) => {
 		// Set interval to keep checking every 5 seconds
@@ -140,7 +139,7 @@ function checkAliveAndRestart() {
 		});
 	}).then(() => {
 		// Logging
-		console.log('level=debug msg="still alive!"');
+		console.log('level=debug msg="still alive!" localTime="' + new Date().getTime() + '"');
 		// If bot is alive, reset check time back to 30 seconds
 		checkAliveInterval = 30 * 1000;
 	});
