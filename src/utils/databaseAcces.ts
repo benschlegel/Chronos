@@ -135,10 +135,17 @@ export async function getallUserRemindersPage(pageIndex: number, userId: string)
 		return [];
 	}
 
+	// Amount of items to skip to get current page
+	// (pageIndex - 1), because Page 1 needs to skip 0 items
+	// e.g. Page 2 => (2 - 1) * 5
+	// => 5, skips the first five items
+	const skipItemAmount = (pageIndex - 1) * MAX_ITEMS_PER_PAGE;
+
+	// Also limit the amount of results to MAX_ITEMS
 	return await reminderCollection.find(
 		{ receiverIds: userId, isComplete: false },
 		{ sort: { reminderDate: 'asc' } },
-	).skip(pageIndex * MAX_ITEMS_PER_PAGE).toArray();
+	).skip(skipItemAmount).limit(MAX_ITEMS_PER_PAGE).toArray();
 }
 
 /**

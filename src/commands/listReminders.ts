@@ -1,5 +1,5 @@
 import { APIEmbedField, ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
-import { allUserRemindersMax, getAllUserReminders } from '../utils/databaseAcces';
+import { allUserRemindersMax, getAllUserReminders, getallUserRemindersPage } from '../utils/databaseAcces';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { SlashCommand } from '../types';
 import { formatDate, getEmojiFromIndex, stringify } from '../functions';
@@ -21,9 +21,9 @@ const command : SlashCommand = {
 
 			console.log('level=trace command="/listReminders" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
 			// Get all reminders
-			const reminders = await getAllUserReminders(commandUserId);
+			const reminders = await getallUserRemindersPage(1, commandUserId);
 
-			// Reply to command
+			// Generate response
 			const text = 'These are all your active reminders:';
 
 			// Generate all fields
@@ -39,7 +39,6 @@ const command : SlashCommand = {
 				for (let i = 0; i < reminders.length; i++) {
 					const value = '`' + reminders[i].reminderContent + '`\n' + '*' + formatDate(reminders[i].reminderDate) + '*';
 					fields.push({ name: getEmojiFromIndex(i) + ' Reminder', value: value });
-					fields.push({ name: '\u200B', value: '\u200B' });
 				}
 			}
 
@@ -56,7 +55,7 @@ const command : SlashCommand = {
 				listEmbed.setFooter({ text: footerText });
 			}
 
-
+			// Send final reply
 			await interaction.reply({
 				content: text,
 				embeds: [
