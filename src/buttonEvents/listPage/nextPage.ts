@@ -21,20 +21,21 @@ export async function nextPage(interaction: ButtonInteraction<CacheType>) {
 	}
 
 	// get current page from footer text (e.g. "Page 1/2" -> "1")
-	let currentPageTemp = footerTextOld.substring(footerTextOld.indexOf(' ' + 1), footerTextOld.length);
-	currentPageTemp = currentPageTemp.substring(1, currentPageTemp.indexOf('/'));
+	let currentPageTemp = footerTextOld.substring(footerTextOld.indexOf(' ') + 1, footerTextOld.length);
+	currentPageTemp = currentPageTemp.substring(0, currentPageTemp.indexOf('/'));
 	const currentPageIndex: number = +currentPageTemp;
 
 	// Error handling
 	const maxPages = await allUserRemindersMax(userId);
-	if (currentPageIndex + 1 > maxPages) {
+	// currPage + 1 to get next page
+	const newPageIndex = currentPageIndex + 1;
+	if (newPageIndex > maxPages) {
 		await interaction.reply({ content: '❌ No next page, please refresh list or try again later.', ephemeral: true });
 		console.log('level=error button="nextPage" error="no next page" currentPage="' + currentPageIndex + '" maxPage="' + maxPages + '" channel="' + interaction.channelId + '"');
 		return;
 	}
 
-	// Get new page content (currPage + 1 to get next page)
-	const newPageIndex = currentPageIndex + 1;
+	// Get new page content
 	const userReminders = await getallUserRemindersPage(newPageIndex, userId);
 	// Generate response
 	const text = 'These are all your active reminders:';
