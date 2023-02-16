@@ -18,7 +18,7 @@ export async function toggleDelivery(interaction: ButtonInteraction<CacheType>) 
 	// Check permissions
 	const isOwner = await isUserReminderOwner(messageId, userId);
 	if (!isOwner) {
-		interaction.reply({ content: ':x: You are not the owner of the reminder, did not delete.', ephemeral: true });
+		interaction.reply({ content: ':x: You are not the creator of this reminder, did not toggle.', ephemeral: true });
 		return;
 	}
 
