@@ -35,6 +35,11 @@ export const activeReminderAmountGauge = new client.Gauge({
 	help: 'Amount of total reminders',
 });
 
+export const uptimeGauge = new client.Gauge({
+	name: prefix + 'uptime',
+	help: 'Uptime of the bot.',
+});
+
 
 // Declare monitoring route
 server.get('/metrics', async () => {

@@ -16,7 +16,7 @@ import { previousPage } from './buttonEvents/listPage/previousPage';
 import { nextPage } from './buttonEvents/listPage/nextPage';
 import { refreshList } from './buttonEvents/listPage/refreshList';
 import { server } from './monitoring/startFastify';
-import { activeReminderAmountGauge } from './monitoring/prometheus';
+import { activeReminderAmountGauge, uptimeGauge } from './monitoring/prometheus';
 import { checkPing } from './intervalFunctions/checkPing';
 import { getGlobalActiveDocuments } from './utils/databaseAcces';
 
@@ -170,8 +170,15 @@ client.rest.on('rateLimited', (message) => {
 
 // Maybe move this to /intervalFunctions, see if exporting client works (+ find way to change checkAliveInterval)
 function checkAliveAndRestart() {
-	console.log('level=trace msg="last alive at" data="' + client.readyAt?.toLocaleString + '"');
-	console.log('level=trace msg="uptime" data="' + client.uptime + '"');
+	console.log('level=trace msg="last alive at" data="' + client.readyAt?.toLocaleString() + '"');
+
+	// Set uptime
+	if (client.uptime) {
+		uptimeGauge.set(client.uptime);
+	} else {
+		// If no uptime found, set to 0
+		uptimeGauge.set(0);
+	}
 	const shard0 = client.ws.shards.get(0);
 	if (shard0) {
 		const lastPingDate = new Date(shard0.lastPingTimestamp);
