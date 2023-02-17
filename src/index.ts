@@ -15,10 +15,13 @@ import { editReminder } from './buttonEvents/editReminder';
 import { previousPage } from './buttonEvents/listPage/previousPage';
 import { nextPage } from './buttonEvents/listPage/nextPage';
 import { refreshList } from './buttonEvents/listPage/refreshList';
+import { server } from './monitoring/startFastify';
+import { promNumRequests } from './monitoring/prometheus';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
 
+promNumRequests.inc({ 'remindme': 1 });
 // Deletes all polls that are finished once per hour
 // Start setInterval on full minutes (so reminders are accurate)
 const currSeconds = new Date().getSeconds();
@@ -36,6 +39,7 @@ let checkAliveInterval = 30 * 1000;
 console.log('level=trace msg="Node.js version: ' + process.version + '"');
 console.log('level=trace msg"Package versions: ' + stringify(process.versions) + '"');
 console.log('level=debug msg="server startup waiting" data="' + timeout + '"');
+console.log('level=trace msg="Fastify server is up." server="' + stringify(server) + '"');
 
 // sendReminders
 setTimeout(() => {
