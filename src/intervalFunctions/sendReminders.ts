@@ -2,7 +2,7 @@ import { EmbedBuilder, TextChannel } from 'discord.js';
 import { client } from '../index';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { stringify, formatDate } from '../functions';
-import { findDueReminders, setRemindersDone } from '../utils/databaseAcces';
+import { findDueReminders, setReminderDone, setRemindersDone } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
 import { sentReminderAmountGauge, reminderTimeGauge, activeReminderAmountGauge } from '../monitoring/prometheus';
 
@@ -23,15 +23,14 @@ export async function sendReminders() {
 		const reminderAmount = reminders.length;
 		sentReminderAmountGauge.set(reminderAmount);
 
-		console.log('level=debug msg="all due reminders" data="' + stringify(reminders) + '"');
+		console.log('level=debug msg="all due reminders" reminders="' + stringify(reminders) + '"');
 		let promises: Promise<any>[] = [];
 		for (const reminder of reminders) {
 			promises = [...promises, ...sendReminder(reminder)];
 		}
 
 		// Log time after all reminders
-		Promise.all(promises).then(() => {
-
+		Promise.allSettled(promises).then(() => {
 			// Log to prometheus
 			endHistogramSend();
 		});
@@ -79,7 +78,7 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 				],
 			}).then(msg => {
 			console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" delivery=channel mentions="' + msg.mentions.parsedUsers + '"');
-			setRemindersDone([reminder._id]);
+			setReminderDone(reminder._id);
 
 			// Update prometheus (-1, one reminder got sent)
 			activeReminderAmountGauge.dec(1);
@@ -100,7 +99,7 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 					],
 				}).then(msg => {
 				console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" id="' + receiverId + '" delivery=DM mentions="' + msg.mentions.parsedUsers + '"');
-				setRemindersDone([reminder._id]);
+				setReminderDone(reminder._id);
 
 				// Update prometheus (-1, one reminder got sent)
 				activeReminderAmountGauge.dec(1);

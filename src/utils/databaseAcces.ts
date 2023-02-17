@@ -35,8 +35,15 @@ export async function findReminderById(id: string) {
 }
 
 export async function setRemindersDone(ids: string[]) {
-	await reminderCollection.updateMany(
+	reminderCollection.updateMany(
 		{ _id: { $in: ids } },
+		{ $set: { isComplete: true } },
+	);
+}
+
+export async function setReminderDone(id: string) {
+	reminderCollection.updateOne(
+		{ _id: id },
 		{ $set: { isComplete: true } },
 	);
 }
