@@ -1,8 +1,13 @@
-FROM node:18
-
+FROM node:latest AS builder
 WORKDIR /app
 COPY . .
-RUN yarn install
+RUN yarn install --frozen-lockfile
 
+FROM alpine
+RUN apk add --update nodejs
 
-CMD ["yarn", "start"]
+WORKDIR /app
+
+COPY --from=builder /app ./
+
+CMD ["node", "--loader", "ts-node/esm", "src/index.ts"]

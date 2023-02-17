@@ -33,6 +33,8 @@ let checkAliveInterval = 30 * 1000;
 // Uncomment this for testing purposes
 // const interval = 20 * 1000;
 // const timeout = 1000;
+console.log('level=trace msg="Node.js version: ' + process.version + '"');
+console.log('level=trace msg"Package versions: ' + stringify(process.versions) + '"');
 console.log('level=debug msg="server startup waiting" data="' + timeout + '"');
 
 // sendReminders
