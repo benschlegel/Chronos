@@ -10,3 +10,15 @@ export interface CreateReminder {
   description?: string;
   mention?: string;
 }
+
+// used for testing
+export interface DummyCreateReminder {
+  channelId: string;
+  sendInOriginalChannel: boolean;
+  receiverIds: string[];
+  reminderContent?: string;
+  reminderDate: Date;
+  isComplete: boolean;
+  description?: string;
+  mention?: string;
+}
