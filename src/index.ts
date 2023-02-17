@@ -16,12 +16,11 @@ import { previousPage } from './buttonEvents/listPage/previousPage';
 import { nextPage } from './buttonEvents/listPage/nextPage';
 import { refreshList } from './buttonEvents/listPage/refreshList';
 import { server } from './monitoring/startFastify';
-import { promNumRequests } from './monitoring/prometheus';
+import { heartbeatGauge } from './monitoring/prometheus';
+import { checkPing } from './intervalFunctions/checkPing';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
-
-promNumRequests.inc({ 'remindme': 1 });
 // Deletes all polls that are finished once per hour
 // Start setInterval on full minutes (so reminders are accurate)
 const currSeconds = new Date().getSeconds();
@@ -31,7 +30,8 @@ const currSeconds = new Date().getSeconds();
 const timeout = ((60 - currSeconds) * 1000) + 80;
 const reminderInterval = 60 * 1000;
 const deleteInterval = 60 * 10 * 1000;
-let checkAliveInterval = 30 * 1000;
+const pingInterval = 5 * 1000;
+let checkAliveInterval = 10 * 1000;
 
 // Uncomment this for testing purposes
 // const interval = 20 * 1000;
@@ -55,6 +55,7 @@ setTimeout(() => {
 // Other intervals
 setInterval(deleteReminders, deleteInterval);
 setInterval(checkAliveAndRestart, checkAliveInterval);
+setInterval(checkPing, pingInterval);
 
 // Create a new client instance
 export const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.DirectMessages, GatewayIntentBits.DirectMessageReactions, IntentsBitField.Flags.DirectMessages, IntentsBitField.Flags.DirectMessageReactions], partials: [Partials.Channel] });
@@ -66,6 +67,7 @@ client.once(Events.ClientReady, c => {
 	console.log('level=info type=config msg="sendreminder interval" data="' + reminderInterval + 'ms"');
 	console.log('level=info type=config msg="delete interval" data="' + deleteInterval + 'ms"');
 	console.log('level=info type=config msg="check alive and restart interval" data="' + checkAliveInterval + 'ms"');
+	console.log('level=info type=config msg="ping interval" data="' + pingInterval + 'ms"');
 
 	client.user?.setActivity('/remindme');
 });
@@ -85,6 +87,15 @@ readdirSync(handlersDir).forEach(handler => {
 
 client.on('debug', (message) => {
 	console.log('level=trace type=clientDebug msg="' + stringify(message) + '"');
+	if (message.includes('Didn\'t receive a heartbeat ack last time, assuming zombie connection.')) {
+		heartbeatGauge.set(0);
+		return;
+	}
+	const heartbeat = message.matchAll(/of ([0-9]+)ms/g).next();
+	if (heartbeat.value) {
+		const heartbeatMS = parseInt(heartbeat.value[1]);
+		heartbeatGauge.set(heartbeatMS);
+	}
 });
 
 client.on('interactionCreate', async interaction => {
@@ -137,6 +148,22 @@ console.log('level=info msg="login in took" data=' + (end - start) + 'ms');
 
 // Maybe move this to /intervalFunctions, see if exporting client works (+ find way to change checkAliveInterval)
 function checkAliveAndRestart() {
+	const shard0 = client.ws.shards.get(0);
+	if (shard0) {
+		const lastPingDate = new Date(shard0.lastPingTimestamp);
+		console.log('level=trace msg="last ping date" data="' + lastPingDate.toLocaleString() + '"');
+	} else {
+		console.log('level=error msg="could not get shard 0.');
+
+		client.destroy();
+		console.log('level=info msg="destroyed client (shard0)."');
+		// Attempt to restart client
+		client.login(process.env['TOKEN']).catch((err) => {
+			console.log('level=error msg="failed to reconnect!" error="' + stringify(err) + '"');
+		}).then(() => {
+			console.log('level=info msg="successfully reconnected! (shard0)"');
+		});
+	}
 	// fetching a random guild to see if the bot is still connected, if this results in an error => bot is dead 🕯️
 	client.fetchGuildPreview('1058787785030500492').catch((error) => {
 		// Set interval to keep checking every 5 seconds

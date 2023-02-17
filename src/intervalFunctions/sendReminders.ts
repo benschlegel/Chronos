@@ -4,6 +4,7 @@ import { OriginalReminderEmbed } from '../components/embeds';
 import { stringify, formatDate } from '../functions';
 import { findDueReminders, setRemindersDone } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
+import { reminderTimeGauge } from '../monitoring/prometheus';
 
 /**
  * Searches for all due reminders of all users,
@@ -12,9 +13,15 @@ import { CreateReminder } from '../utils/DBTypes';
 export async function sendReminders() {
 	console.log('level=info msg="sending reminders now"');
 
+	// TODO: maybe remove regular logging
 	// Start timer
+	const sendGauge = reminderTimeGauge.startTimer({ send: 'send' });
+	const findGauge = reminderTimeGauge.startTimer({ find: 'find' });
 	const start = performance.now();
 	findDueReminders().then((reminders) => {
+		// Log to prometheus
+		findGauge();
+
 		console.log('level=debug msg="all due reminders" data="' + stringify(reminders) + '"');
 		for (const reminder of reminders) {
 			sendReminder(reminder);
@@ -22,6 +29,9 @@ export async function sendReminders() {
 
 		// Stop timer
 		const end = performance.now();
+
+		// Log to prometheus
+		sendGauge();
 		console.log('level=info msg="sending reminders took" data=' + (end - start) + 'ms');
 	});
 }

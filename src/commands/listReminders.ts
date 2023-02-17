@@ -4,6 +4,7 @@ import { OriginalReminderEmbed } from '../components/embeds';
 import { componentParamType, SlashCommand } from '../types';
 import { formatDate, getEmojiFromIndex, getReminderListFooterText, remindersToEmbedFields, stringify } from '../functions';
 import { listButtonRow2, listButtonRow2DisableNext, listButtonRow2DisablePrev, listButtonRow2DisablePrevNext } from '../components/buttons';
+import { promNumRequests } from '../monitoring/prometheus';
 
 
 // Name of options
@@ -15,8 +16,9 @@ const command : SlashCommand = {
 		.setDescription('Lists all of your reminders.'),
 
 	async execute(interaction: ChatInputCommandInteraction) {
-		//
 		try {
+			// prometheus logging
+			promNumRequests.inc({ listReminders: 1 });
 			const commandUserId = interaction.user.id;
 
 			console.log('level=trace command="/listReminders" userId=' + commandUserId + ' username="' + interaction.user.username + '"');

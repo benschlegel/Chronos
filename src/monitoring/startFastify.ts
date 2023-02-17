@@ -8,16 +8,15 @@ export const server = fastify();
 
 // Declare a route
 server.get('/', async (request, reply) => {
-	console.log('Request: ' + request);
 	return { hello: 'world' };
 });
 
 // Run the server!
 const start = async () => {
 	try {
-		await server.listen({ port: 80 });
+		await server.listen({ port: 80, host: '0.0.0.0' });
 	} catch (err) {
-		console.log('error: ' + stringify);
+		console.log('level=error msg="fastify error" error="' + stringify(err) + '"');
 		process.exit(1);
 	}
 };
