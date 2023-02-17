@@ -26,7 +26,7 @@ const command : SlashCommand = {
 		//
 		try {
 			// prometheus logging
-			promNumRequests.inc({ listReminders: 1 });
+			promNumRequests.inc({ showReminders: 1 });
 
 			const commandUserId = interaction.user.id;
 

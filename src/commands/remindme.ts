@@ -31,7 +31,7 @@ const command : SlashCommand = {
 
 	async execute(interaction: ChatInputCommandInteraction) {
 		// prometheus logging
-		promNumRequests.inc({ listReminders: 1 });
+		promNumRequests.inc({ remindme: 1 });
 
 		// Logging
 		const reminder = interaction.options.get(optionTitle)?.value as string;
