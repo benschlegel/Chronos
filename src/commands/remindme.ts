@@ -6,6 +6,7 @@ import * as chrono from 'chrono-node';
 import { createReminder } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
 import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify } from '../functions';
+import { promNumRequests } from '../monitoring/prometheus';
 
 
 // Name of options
@@ -29,6 +30,9 @@ const command : SlashCommand = {
 				.setRequired(false)),
 
 	async execute(interaction: ChatInputCommandInteraction) {
+		// prometheus logging
+		promNumRequests.inc({ listReminders: 1 });
+
 		// Logging
 		const reminder = interaction.options.get(optionTitle)?.value as string;
 		const mention = interaction.options.get(optionMention)?.value as string;

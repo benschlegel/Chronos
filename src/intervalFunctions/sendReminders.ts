@@ -15,12 +15,12 @@ export async function sendReminders() {
 
 	// TODO: maybe remove regular logging
 	// Start timer
-	const sendGauge = reminderTimeGauge.startTimer({ send: 'send' });
-	const findGauge = reminderTimeGauge.startTimer({ find: 'find' });
+	const endHistogramSend = reminderTimeGauge.startTimer({ send: 'send' });
+	const endHistogramFind = reminderTimeGauge.startTimer({ find: 'find' });
 	const start = performance.now();
 	findDueReminders().then((reminders) => {
 		// Log to prometheus
-		findGauge();
+		endHistogramFind();
 
 		console.log('level=debug msg="all due reminders" data="' + stringify(reminders) + '"');
 		for (const reminder of reminders) {
@@ -31,7 +31,7 @@ export async function sendReminders() {
 		const end = performance.now();
 
 		// Log to prometheus
-		sendGauge();
+		endHistogramSend();
 		console.log('level=info msg="sending reminders took" data=' + (end - start) + 'ms');
 	});
 }

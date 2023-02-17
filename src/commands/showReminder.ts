@@ -4,6 +4,7 @@ import { buttonRow1, buttonRow1DMShow, buttonRow2 } from '../components/buttons'
 import { OriginalReminderEmbed } from '../components/embeds';
 import { componentParamType, SlashCommand } from '../types';
 import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify } from '../functions';
+import { promNumRequests } from '../monitoring/prometheus';
 
 
 // Name of options
@@ -24,6 +25,9 @@ const command : SlashCommand = {
 	async execute(interaction: ChatInputCommandInteraction) {
 		//
 		try {
+			// prometheus logging
+			promNumRequests.inc({ listReminders: 1 });
+
 			const commandUserId = interaction.user.id;
 
 			// User facing indizes start at 1, substract one to get array index
