@@ -5,8 +5,6 @@ const collectDefaultMetrics = client.collectDefaultMetrics;
 const prefix = 'chronos_';
 collectDefaultMetrics({ prefix });
 
-export const gateway = getGateway();
-
 export const promNumRequests = new client.Counter({
 	name: prefix + 'num_requests',
 	help: 'Number of commands executed on this bot',
@@ -15,11 +13,6 @@ export const promNumRequests = new client.Counter({
 
 export const heartbeatGauge = new client.Gauge({
 	name: prefix + 'heartbeat',
-	help: 'Discord heartbeat (from logs)',
-});
-
-export const manualHeartbeatGauge = new client.Gauge({
-	name: prefix + 'manual_heartbeat',
 	help: 'Discord heartbeat (manual)',
 });
 
@@ -44,12 +37,3 @@ export const activeReminderAmountGauge = new client.Gauge({
 server.get('/metrics', async () => {
 	return await client.register.metrics();
 });
-
-function getGateway() {
-	const env_gateway = process.env['PROM_PUSH_GATEWAY'];
-	if (env_gateway) {
-		return new client.Pushgateway(env_gateway);
-	} else {
-		return null;
-	}
-}

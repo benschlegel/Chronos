@@ -16,7 +16,7 @@ import { previousPage } from './buttonEvents/listPage/previousPage';
 import { nextPage } from './buttonEvents/listPage/nextPage';
 import { refreshList } from './buttonEvents/listPage/refreshList';
 import { server } from './monitoring/startFastify';
-import { activeReminderAmountGauge, heartbeatGauge } from './monitoring/prometheus';
+import { activeReminderAmountGauge } from './monitoring/prometheus';
 import { checkPing } from './intervalFunctions/checkPing';
 import { getGlobalActiveDocuments } from './utils/databaseAcces';
 
@@ -94,15 +94,6 @@ readdirSync(handlersDir).forEach(handler => {
 
 client.on('debug', (message) => {
 	console.log('level=trace type=clientDebug msg="' + stringify(message) + '"');
-	if (message.includes('Didn\'t receive a heartbeat ack last time, assuming zombie connection.')) {
-		heartbeatGauge.set(0);
-		return;
-	}
-	const heartbeat = message.matchAll(/of ([0-9]+)ms/g).next();
-	if (heartbeat.value) {
-		const heartbeatMS = parseInt(heartbeat.value[1]);
-		heartbeatGauge.set(heartbeatMS);
-	}
 });
 
 client.on('interactionCreate', async interaction => {
