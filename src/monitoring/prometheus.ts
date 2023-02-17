@@ -22,6 +22,9 @@ export const reminderTimeGauge = new client.Gauge({
 	labelNames: ['find', 'send'] as const,
 });
 
+reminderTimeGauge.set({ find: 'find' }, 0);
+reminderTimeGauge.set({ send: 'send' }, 0);
+
 export const sentReminderAmountGauge = new client.Gauge({
 	name: prefix + 'sent_reminder_count',
 	help: 'Amount of reminders being sent out',
