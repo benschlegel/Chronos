@@ -92,10 +92,6 @@ readdirSync(handlersDir).forEach(handler => {
 	require(`${handlersDir}/${handler}`)(client);
 });
 
-client.on('debug', (message) => {
-	console.log('level=trace type=clientDebug msg="' + stringify(message) + '"');
-});
-
 client.on('interactionCreate', async interaction => {
 	if (interaction.isButton()) {
 		if (interaction.customId === 'add-remindee' as ButtonCustomID) {
@@ -143,9 +139,39 @@ client.login(process.env['TOKEN']);
 const end = performance.now();
 console.log('level=info msg="login in took" data=' + (end - start) + 'ms');
 
+client.on('debug', (message) => {
+	console.log('level=trace type=clientDebug msg="' + stringify(message) + '"');
+});
+
+client.on('error', (message) => {
+	console.log('level=error type=clientError msg="' + stringify(message) + '"');
+});
+
+client.on('shardError', (message) => {
+	console.log('level=error type=shardError msg="' + stringify(message) + '"');
+});
+
+client.on('invalidated', () => {
+	console.log('level=error type=invalidated');
+});
+
+client.on('shardDisconnect', (message) => {
+	console.log('level=error type=shardDisconnect msg="' + stringify(message) + '"');
+});
+
+client.rest.on('restDebug', (message) => {
+	console.log('level=trace type=restDebug msg="' + stringify(message) + '"');
+});
+
+client.rest.on('rateLimited', (message) => {
+	console.log('level=warn msg="rate limited!" data="' + stringify(message) + '"');
+});
+
 
 // Maybe move this to /intervalFunctions, see if exporting client works (+ find way to change checkAliveInterval)
 function checkAliveAndRestart() {
+	console.log('level=trace msg="last alive at" data="' + client.readyAt?.toLocaleString + '"');
+	console.log('level=trace msg="uptime" data="' + client.uptime + '"');
 	const shard0 = client.ws.shards.get(0);
 	if (shard0) {
 		const lastPingDate = new Date(shard0.lastPingTimestamp);
