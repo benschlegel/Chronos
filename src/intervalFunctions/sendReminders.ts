@@ -18,25 +18,29 @@ export async function sendReminders() {
 	const endHistogramSend = reminderTimeGauge.startTimer({ send: 'send' });
 	const endHistogramFind = reminderTimeGauge.startTimer({ find: 'find' });
 	const start = performance.now();
-	findDueReminders().then((reminders) => {
+	findDueReminders().then(async (reminders) => {
 		// Log to prometheus
 		endHistogramFind();
 
 		console.log('level=debug msg="all due reminders" data="' + stringify(reminders) + '"');
+		let promises: Promise<any>[] = [];
 		for (const reminder of reminders) {
-			sendReminder(reminder);
+			promises = [...promises, ...sendReminder(reminder)];
 		}
 
-		// Stop timer
-		const end = performance.now();
+		// Log time after all reminders
+		Promise.all(promises).then(() => {
+			// Stop timer
+			const end = performance.now();
 
-		// Log to prometheus
-		endHistogramSend();
-		console.log('level=info msg="sending reminders took" data=' + (end - start) + 'ms');
+			// Log to prometheus
+			endHistogramSend();
+			console.log('level=info msg="sending reminders took" data=' + (end - start) + 'ms');
+		});
 	});
 }
 
-function sendReminder(reminder: CreateReminder) {
+function sendReminder(reminder: CreateReminder): Promise<any>[] {
 	// Create embed
 	const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
 		.addFields(
@@ -68,7 +72,7 @@ function sendReminder(reminder: CreateReminder) {
 
 
 		// Send response
-		channel.send(
+		const promise = channel.send(
 			{ content: text,
 				embeds: [
 					reminderEmbed,
@@ -79,11 +83,14 @@ function sendReminder(reminder: CreateReminder) {
 		}).catch((e) => {
 			console.log('level=error state=sendReminder param="' + stringify(reminder) + '" msg="couldn\'t send message (in channel)" id="' + channel + '" error="' + stringify(e) + '"');
 		});
+
+		return [promise];
 	} else {
+		const promises = [];
 		for (const receiverId of reminder.receiverIds) {
 			const text = 'Reminder: ' + reminder.reminderContent;
 			// Send response
-			client.users.send(receiverId,
+			const promise = client.users.send(receiverId,
 				{ content: text,
 					embeds: [
 						reminderEmbed,
@@ -95,6 +102,10 @@ function sendReminder(reminder: CreateReminder) {
 			}).catch((e) => {
 				console.log('level=error state=sendReminder param="' + stringify(reminder) + '" msg="couldn\'t send message (in DM)" id="' + receiverId + '" error="' + stringify(e) + '"');
 			});
+
+			// Add to promises
+			promises.push(promise);
 		}
+		return promises;
 	}
 }
