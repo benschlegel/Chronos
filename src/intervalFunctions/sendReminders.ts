@@ -4,7 +4,7 @@ import { OriginalReminderEmbed } from '../components/embeds';
 import { stringify, formatDate } from '../functions';
 import { findDueReminders, setRemindersDone } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
-import { reminderTimeGauge } from '../monitoring/prometheus';
+import { sentReminderAmountGauge, reminderTimeGauge, activeReminderAmountGauge } from '../monitoring/prometheus';
 
 /**
  * Searches for all due reminders of all users,
@@ -17,10 +17,11 @@ export async function sendReminders() {
 	// Start timer
 	const endHistogramSend = reminderTimeGauge.startTimer({ send: 'send' });
 	const endHistogramFind = reminderTimeGauge.startTimer({ find: 'find' });
-	const start = performance.now();
 	findDueReminders().then(async (reminders) => {
 		// Log to prometheus
 		endHistogramFind();
+		const reminderAmount = reminders.length;
+		sentReminderAmountGauge.set(reminderAmount);
 
 		console.log('level=debug msg="all due reminders" data="' + stringify(reminders) + '"');
 		let promises: Promise<any>[] = [];
@@ -30,12 +31,9 @@ export async function sendReminders() {
 
 		// Log time after all reminders
 		Promise.all(promises).then(() => {
-			// Stop timer
-			const end = performance.now();
 
 			// Log to prometheus
 			endHistogramSend();
-			console.log('level=info msg="sending reminders took" data=' + (end - start) + 'ms');
 		});
 	});
 }
@@ -80,6 +78,9 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 			}).then(msg => {
 			console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" delivery=channel mentions="' + msg.mentions.parsedUsers + '"');
 			setRemindersDone([reminder._id]);
+
+			// Update prometheus (-1, one reminder got sent)
+			activeReminderAmountGauge.dec(1);
 		}).catch((e) => {
 			console.log('level=error state=sendReminder param="' + stringify(reminder) + '" msg="couldn\'t send message (in channel)" id="' + channel + '" error="' + stringify(e) + '"');
 		});
@@ -98,7 +99,9 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 				}).then(msg => {
 				console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" id="' + receiverId + '" delivery=DM mentions="' + msg.mentions.parsedUsers + '"');
 				setRemindersDone([reminder._id]);
-				// maybe add buttons to delete reminder
+
+				// Update prometheus (-1, one reminder got sent)
+				activeReminderAmountGauge.dec(1);
 			}).catch((e) => {
 				console.log('level=error state=sendReminder param="' + stringify(reminder) + '" msg="couldn\'t send message (in DM)" id="' + receiverId + '" error="' + stringify(e) + '"');
 			});

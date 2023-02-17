@@ -113,6 +113,14 @@ export async function getAllUserReminders(id: string) {
 	).toArray();
 }
 
+/**
+ * Returns the amount of globally active documents
+ */
+export async function getGlobalActiveDocuments() {
+	return await reminderCollection.countDocuments(
+		{ isComplete: false },
+	);
+}
 
 export async function allUserRemindersMax(id: string) {
 	const totalReminderCount = await reminderCollection.countDocuments(

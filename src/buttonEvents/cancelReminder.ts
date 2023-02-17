@@ -1,4 +1,5 @@
 import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
+import { activeReminderAmountGauge } from '../monitoring/prometheus';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { formatDate } from '../functions';
 import { isUserReminderOwner, isUserReminderParticipant, removeUserFromReminder, setRemindersDone, findReminderById } from '../utils/databaseAcces';
@@ -38,13 +39,13 @@ export async function cancelReminder(interaction: ButtonInteraction<CacheType>) 
 	// If user is the owner, delete reminder
 	// Clear to db
 	// TODO: update and get in same db call
-	await setRemindersDone([messageId]);
 
 	const reminder = await findReminderById(messageId);
 	if (!reminder) {
 		console.log('level=error msg="no reminder found." state="cancelReminder" param="' + messageId + '"');
 		return;
 	}
+	await setRemindersDone([messageId]);
 	const date = reminder.reminderDate;
 
 	// Edit embed
@@ -61,6 +62,9 @@ export async function cancelReminder(interaction: ButtonInteraction<CacheType>) 
 
 	interaction.message.edit({ embeds: [reminderEmbed], components: [], allowedMentions: { users: [] } }).catch(() => {
 		console.log('level=error msg="couldn\'t use button (missing permissions)" state="cancelReminder"');
+	}).then(() => {
+		// If successfully edited, update prometheus (-1, one reminder got canceled)
+		activeReminderAmountGauge.dec(1);
 	});
 	interaction.deferUpdate();
 }

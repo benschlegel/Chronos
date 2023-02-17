@@ -6,7 +6,7 @@ import * as chrono from 'chrono-node';
 import { createReminder } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
 import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify } from '../functions';
-import { promNumRequests } from '../monitoring/prometheus';
+import { activeReminderAmountGauge, promNumRequests } from '../monitoring/prometheus';
 
 
 // Name of options
@@ -90,6 +90,10 @@ const command : SlashCommand = {
 			if (!message) {
 				return;
 			}
+
+			// Update prometheus (-1, one reminder got sent)
+			activeReminderAmountGauge.inc(1);
+
 			const newReminder: CreateReminder = {
 				_id: message.id,
 				channelId: message.channelId,

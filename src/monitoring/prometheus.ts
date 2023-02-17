@@ -24,10 +24,21 @@ export const manualHeartbeatGauge = new client.Gauge({
 });
 
 export const reminderTimeGauge = new client.Gauge({
-	name: prefix + 'reminderTime',
+	name: prefix + 'reminder_time',
 	help: 'Time it took to find/send all reminders',
 	labelNames: ['find', 'send'] as const,
 });
+
+export const sentReminderAmountGauge = new client.Gauge({
+	name: prefix + 'sent_reminder_count',
+	help: 'Amount of reminders being sent out',
+});
+
+export const activeReminderAmountGauge = new client.Gauge({
+	name: prefix + 'reminder_count',
+	help: 'Amount of total reminders',
+});
+
 
 // Declare monitoring route
 server.get('/metrics', async () => {

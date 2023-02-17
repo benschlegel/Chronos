@@ -16,8 +16,9 @@ import { previousPage } from './buttonEvents/listPage/previousPage';
 import { nextPage } from './buttonEvents/listPage/nextPage';
 import { refreshList } from './buttonEvents/listPage/refreshList';
 import { server } from './monitoring/startFastify';
-import { heartbeatGauge } from './monitoring/prometheus';
+import { activeReminderAmountGauge, heartbeatGauge } from './monitoring/prometheus';
 import { checkPing } from './intervalFunctions/checkPing';
+import { getGlobalActiveDocuments } from './utils/databaseAcces';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
@@ -31,7 +32,7 @@ const timeout = ((60 - currSeconds) * 1000) + 80;
 const reminderInterval = 60 * 1000;
 const deleteInterval = 60 * 10 * 1000;
 const pingInterval = 5 * 1000;
-let checkAliveInterval = 10 * 1000;
+let checkAliveInterval = 30 * 1000;
 
 // Uncomment this for testing purposes
 // const interval = 20 * 1000;
@@ -40,6 +41,12 @@ console.log('level=trace msg="Node.js version: ' + process.version + '"');
 console.log('level=trace msg"Package versions: ' + stringify(process.versions) + '"');
 console.log('level=debug msg="server startup waiting" data="' + timeout + '"');
 console.log('level=trace msg="Fastify server is up." server="' + stringify(server) + '"');
+
+// Set prometheus defaults
+// Get docs and set them via prometheus
+getGlobalActiveDocuments().then((count) => {
+	activeReminderAmountGauge.set(count);
+});
 
 // sendReminders
 setTimeout(() => {
