@@ -193,3 +193,8 @@ export async function addTestReminder(reminder: DummyCreateReminder) {
 	reminder.reminderContent = 'TEST_DELETE';
 	await reminderCollection.insertOne(reminder as any);
 }
+
+
+export async function deleteOldRemindersTEST() {
+	reminderCollection.deleteMany({ isComplete: true, reminderContent: 'TEST_DELETE' });
+}
