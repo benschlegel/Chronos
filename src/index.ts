@@ -140,6 +140,7 @@ function checkAliveAndRestart() {
 		console.log('level=error msg="bot disconnected!" error="' + stringify(error) + '"');
 		console.log('level=info msg="attempting to reconnect..."');
 
+		client.destroy();
 		// Attempt new login, log depending on success
 		client.login(process.env['TOKEN']).catch((err) => {
 			console.log('level=error msg="failed to reconnect!" error="' + stringify(err) + '"');
