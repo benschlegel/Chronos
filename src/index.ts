@@ -19,6 +19,7 @@ import { server } from './monitoring/startFastify';
 import { activeReminderAmountGauge } from './monitoring/prometheus';
 import { checkPing } from './intervalFunctions/checkPing';
 import { getGlobalActiveDocuments } from './utils/databaseAcces';
+import { pushReminders } from './scripts/reminders';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');

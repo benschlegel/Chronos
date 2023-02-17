@@ -4,7 +4,8 @@
   "main": "./src/index.ts",
   "license": "MIT",
   "scripts": {
-    "start": "node --loader ts-node/esm src/index.ts"
+    "start": "node --loader ts-node/esm src/index.ts",
+    "addToDB": "node --loader ts-node/esm src/scripts/reminders.ts"
   },
   "dependencies": {
     "chrono-node": "^2.5.0",

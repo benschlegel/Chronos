@@ -180,3 +180,17 @@ export async function getReminderDate(id: string) {
 	);
 	return collection?.reminderDate;
 }
+
+
+export async function addTestReminder(recipientId: string, date: Date) {
+	const messageContent = 'TEST_DELETE';
+	const reminder: any = {
+		channelId: recipientId,
+		isComplete: false,
+		receiverIds: [recipientId],
+		sendInOriginalChannel: false,
+		reminderContent: messageContent,
+		reminderDate: date,
+	};
+	await reminderCollection.insertOne(reminder);
+}

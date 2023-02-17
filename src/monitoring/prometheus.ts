@@ -19,7 +19,7 @@ export const heartbeatGauge = new client.Gauge({
 export const reminderTimeGauge = new client.Gauge({
 	name: prefix + 'reminder_time',
 	help: 'Time it took to find/send all reminders',
-	labelNames: ['find', 'send'] as const,
+	labelNames: ['find', 'send', 'getChannel'] as const,
 });
 
 reminderTimeGauge.set({ find: 'find' }, 0);

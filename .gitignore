@@ -136,3 +136,6 @@ startServerDev.ps1
 startServer.sh
 docker-compose.yml
 
+# scripts
+src/scripts/
+

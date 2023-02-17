@@ -55,7 +55,9 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 			discordTags.push('<@' + receiverId + '>');
 		}
 
+		const channelEnd = reminderTimeGauge.startTimer({ getChannel: 'getChannel' });
 		const channel = client.channels.cache.get(reminder.channelId) as TextChannel;
+		channelEnd();
 
 		if (reminder.mention) {
 			const role = channel.guild.roles.cache.get(reminder.mention);
