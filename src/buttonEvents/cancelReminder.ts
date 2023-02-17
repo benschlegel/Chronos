@@ -45,7 +45,11 @@ export async function cancelReminder(interaction: ButtonInteraction<CacheType>) 
 		console.log('level=error msg="no reminder found." state="cancelReminder" param="' + messageId + '"');
 		return;
 	}
+
+	// TODO: fix
 	await setRemindersDone([messageId]);
+	// If successfully edited, update prometheus (-1, one reminder got canceled)
+	activeReminderAmountGauge.dec(1);
 	const date = reminder.reminderDate;
 
 	// Edit embed
@@ -62,9 +66,6 @@ export async function cancelReminder(interaction: ButtonInteraction<CacheType>) 
 
 	interaction.message.edit({ embeds: [reminderEmbed], components: [], allowedMentions: { users: [] } }).catch(() => {
 		console.log('level=error msg="couldn\'t use button (missing permissions)" state="cancelReminder"');
-	}).then(() => {
-		// If successfully edited, update prometheus (-1, one reminder got canceled)
-		activeReminderAmountGauge.dec(1);
 	});
 	interaction.deferUpdate();
 }
