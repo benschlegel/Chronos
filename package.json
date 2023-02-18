@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node --loader ts-node/esm src/index.ts",
     "addToDB": "node --loader ts-node/esm src/scripts/reminders.ts",
-    "esbuild": "esbuild src/index.ts --bundle --platform=node --outfile=build/index.js"
+    "build": "esbuild src/index.ts --bundle --platform=node --outfile=build/index.js"
   },
   "dependencies": {
     "chrono-node": "^2.5.0",

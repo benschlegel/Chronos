@@ -2,6 +2,8 @@ import { MongoClient, WithId } from 'mongodb';
 import { MAX_ITEMS_PER_PAGE } from '../functions';
 import { CreateReminder, DummyCreateReminder, Userbase } from './DBTypes';
 
+const REMINDER_TEST_CONTENT = 'TEST_DELETE';
+
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
 
@@ -211,8 +213,16 @@ export async function getReminderDate(id: string) {
 
 
 export async function addTestReminder(reminder: DummyCreateReminder) {
-	reminder.reminderContent = 'TEST_DELETE';
+	reminder.reminderContent = REMINDER_TEST_CONTENT;
 	await reminderCollection.insertOne(reminder as any);
+}
+
+export async function addManyTestReminders(reminders: DummyCreateReminder[]) {
+	reminders = reminders.map(r => {
+		r.reminderContent = REMINDER_TEST_CONTENT;
+		return r;
+	});
+	await reminderCollection.insertMany(reminders as any[]);
 }
 
 
