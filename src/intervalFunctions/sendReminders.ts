@@ -16,11 +16,20 @@ export async function sendReminders() {
 
 	// TODO: maybe remove regular logging
 	// Start timer
-	const endSend = reminderTimeGauge.startTimer({ send: 'send' });
 	const endFind = reminderTimeGauge.startTimer({ find: 'find' });
 	findDueReminders().then(async (reminders) => {
 		// Log to prometheus
 		endFind();
+
+		// Return if no reminders found, log prom
+		if (reminders.length === 0) {
+			reminderTimeGauge.set({ send: 'send' }, 0);
+			reminderTimeGauge.set({ delete: 'delete' }, 0);
+			return;
+		}
+
+		// Start send timer
+		const endSend = reminderTimeGauge.startTimer({ send: 'send' });
 		const reminderAmount = reminders.length;
 		sentReminderAmountGauge.set(reminderAmount);
 
@@ -33,6 +42,14 @@ export async function sendReminders() {
 		// Log time after all reminders
 		Promise.allSettled(promises).then(() => {
 			endSend();
+
+			// Don't call db if no reminders to delete
+			if (doneIDs.length === 0) {
+				// Log to prometheus
+				reminderTimeGauge.set({ delete: 'delete' }, 0);
+				return;
+			}
+
 			// Delete all reminders that were sent
 			const endDelete = reminderTimeGauge.startTimer({ delete: 'delete' });
 			deleteReminders(doneIDs).then(() => {
