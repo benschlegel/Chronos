@@ -5,19 +5,31 @@ import { readdirSync } from 'fs';
 import { join } from 'path';
 import { SlashCommand } from '../types';
 import { stringify } from '../functions';
+import * as listReminders from '../commands/listReminders';
+import * as remindme from '../commands/listReminders';
+import * as showReminder from '../commands/listReminders';
 const process = require('process');
 
 module.exports = (client : Client) => {
 	const slashCommands : SlashCommandBuilder[] = [];
 
-	const slashCommandsDir = join(__dirname, '../commands');
+	// TODO: add new commands here
+	const commands = [listReminders, remindme, showReminder];
 
-	readdirSync(slashCommandsDir).forEach(file => {
-		if (!file.endsWith('.ts')) return;
-		const command : SlashCommand = require(`${slashCommandsDir}/${file}`).default;
+	for (const command of commands.map(c => c.default)) {
 		slashCommands.push(command.command);
 		client.slashCommands.set(command.command.name, command);
-	});
+	}
+
+
+	// const slashCommandsDir = join(__dirname, '../commands');
+	// readdirSync(slashCommandsDir).forEach(file => {
+	// 	if (!file.endsWith('.ts')) return;
+	// 	const command : SlashCommand = require(`${slashCommandsDir}/${file}`).default;
+	// 	slashCommands.push(command.command);
+	// 	client.slashCommands.set(command.command.name, command);
+	// });
+
 
 	const rest = new REST({ version: '10' }).setToken(process.env['TOKEN']);
 

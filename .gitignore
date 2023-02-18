@@ -134,8 +134,11 @@ config.json
 startServer.ps1
 startServerDev.ps1
 startServer.sh
+startTest.ps1
 docker-compose.yml
 
 # scripts
 src/scripts/
 
+# build dir
+build/

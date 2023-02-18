@@ -5,7 +5,8 @@
   "license": "MIT",
   "scripts": {
     "start": "node --loader ts-node/esm src/index.ts",
-    "addToDB": "node --loader ts-node/esm src/scripts/reminders.ts"
+    "addToDB": "node --loader ts-node/esm src/scripts/reminders.ts",
+    "esbuild": "esbuild src/index.ts --bundle --platform=node --outfile=build/index.js"
   },
   "dependencies": {
     "chrono-node": "^2.5.0",
@@ -19,6 +20,7 @@
     "@types/node": "^18.13.0",
     "@typescript-eslint/eslint-plugin": "^5.47.1",
     "@typescript-eslint/parser": "^5.47.1",
+    "esbuild": "^0.17.8",
     "eslint": "^8.31.0",
     "typescript": "^4.9.4"
   }
