@@ -2,10 +2,11 @@ import { EmbedBuilder, TextChannel } from 'discord.js';
 import { client } from '../index';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { stringify, formatDate } from '../functions';
-import { findDueReminders, setReminderDone, setRemindersDone } from '../utils/databaseAcces';
+import { deleteReminders, findDueReminders, setReminderDone, setRemindersDone } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
 import { sentReminderAmountGauge, reminderTimeGauge, activeReminderAmountGauge } from '../monitoring/prometheus';
 
+let doneIDs: string[] = [];
 /**
  * Searches for all due reminders of all users,
  * then sends all out that are due
@@ -15,11 +16,11 @@ export async function sendReminders() {
 
 	// TODO: maybe remove regular logging
 	// Start timer
-	const endHistogramSend = reminderTimeGauge.startTimer({ send: 'send' });
-	const endHistogramFind = reminderTimeGauge.startTimer({ find: 'find' });
+	const endSend = reminderTimeGauge.startTimer({ send: 'send' });
+	const endFind = reminderTimeGauge.startTimer({ find: 'find' });
 	findDueReminders().then(async (reminders) => {
 		// Log to prometheus
-		endHistogramFind();
+		endFind();
 		const reminderAmount = reminders.length;
 		sentReminderAmountGauge.set(reminderAmount);
 
@@ -31,8 +32,16 @@ export async function sendReminders() {
 
 		// Log time after all reminders
 		Promise.allSettled(promises).then(() => {
-			// Log to prometheus
-			endHistogramSend();
+			endSend();
+			// Delete all reminders that were sent
+			const endDelete = reminderTimeGauge.startTimer({ delete: 'delete' });
+			deleteReminders(doneIDs).then(() => {
+				// Log to prometheus
+				endDelete();
+
+				// Reset ids
+				doneIDs = [];
+			});
 		});
 	});
 }
@@ -54,9 +63,7 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 			discordTags.push('<@' + receiverId + '>');
 		}
 
-		const channelEnd = reminderTimeGauge.startTimer({ getChannel: 'getChannel' });
 		const channel = client.channels.cache.get(reminder.channelId) as TextChannel;
-		channelEnd();
 
 		if (reminder.mention) {
 			const role = channel.guild.roles.cache.get(reminder.mention);
@@ -78,7 +85,10 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 				],
 			}).then(msg => {
 			console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" delivery=channel mentions="' + msg.mentions.parsedUsers + '"');
-			setReminderDone(reminder._id);
+			// setReminderDone(reminder._id);
+
+			// Add to ids to be deleted
+			doneIDs.push(reminder._id);
 
 			// Update prometheus (-1, one reminder got sent)
 			activeReminderAmountGauge.dec(1);
@@ -99,7 +109,10 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 					],
 				}).then(msg => {
 				console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" id="' + receiverId + '" delivery=DM mentions="' + msg.mentions.parsedUsers + '"');
-				setReminderDone(reminder._id);
+				// setReminderDone(reminder._id);
+
+				// Add to ids to be deleted
+				doneIDs.push(reminder._id);
 
 				// Update prometheus (-1, one reminder got sent)
 				activeReminderAmountGauge.dec(1);

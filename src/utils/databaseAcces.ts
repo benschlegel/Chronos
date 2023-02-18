@@ -25,8 +25,20 @@ export async function createReminder(reminder: CreateReminder): Promise<string> 
 	return result.insertedId;
 }
 
+/**
+ * Deletes all reminders where `{isComplete: true}`
+ */
 export async function deleteOldReminders() {
 	reminderCollection.deleteMany({ isComplete: true });
+}
+
+/**
+ * Deletes all reminders by id
+ * @param ids all reminder ids to be deleted
+ * @returns DeleteResult
+ */
+export async function deleteReminders(ids: string[]) {
+	return reminderCollection.deleteMany({ _id: { $in: ids } });
 }
 
 export async function findDueReminders() {
