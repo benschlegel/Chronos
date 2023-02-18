@@ -40,6 +40,11 @@ export const uptimeGauge = new client.Gauge({
 	help: 'Uptime of the bot.',
 });
 
+export const userbaseGauge = new client.Gauge({
+	name: prefix + 'userbase',
+	help: 'Number of users using this bot.',
+});
+
 
 // Declare monitoring route
 server.get('/metrics', async () => {

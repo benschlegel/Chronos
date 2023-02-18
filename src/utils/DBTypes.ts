@@ -22,3 +22,8 @@ export interface DummyCreateReminder {
   description?: string;
   mention?: string;
 }
+
+export interface Userbase {
+  _id: string;
+  ids: string[];
+}

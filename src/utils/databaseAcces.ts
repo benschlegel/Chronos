@@ -1,6 +1,6 @@
 import { MongoClient, WithId } from 'mongodb';
 import { MAX_ITEMS_PER_PAGE } from '../functions';
-import { CreateReminder, DummyCreateReminder } from './DBTypes';
+import { CreateReminder, DummyCreateReminder, Userbase } from './DBTypes';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
@@ -8,12 +8,15 @@ const process = require('process');
 const uri = process.env['MONGO_URI'];
 const dbName = 'Chronos';
 const collectionName = 'reminders';
+const collectionNameMetrics = 'metrics';
+const userbaseID = 'userbase';
 
 // Use connect method to connect to the server
 const dbClient = new MongoClient(uri);
 
 const database = dbClient.db(dbName);
 const reminderCollection = database.collection<CreateReminder>(collectionName);
+const metricCollection = database.collection<Userbase>(collectionNameMetrics);
 
 export async function createReminder(reminder: CreateReminder): Promise<string> {
 	const result = await reminderCollection.insertOne(reminder);
@@ -91,6 +94,24 @@ export async function addReceiverToReminder(_id: string, receiverId: string) {
 	return update.modifiedCount;
 }
 
+/**
+ * Adds id to userbase
+ * @param id new id to be added
+ * @returns updated result (containing amount of changes)
+ */
+export async function addToUserbase(id: string) {
+	return metricCollection.updateOne(
+		{ _id: userbaseID },
+		{
+			$addToSet: { ids: id },
+		},
+	);
+}
+
+
+export async function getUserbaseSize() {
+	return await metricCollection.findOne({ _id: userbaseID });
+}
 /**
  * Finds a document by id and updates the 'sendInOriginalChannel' attribute
  * e.g. {sendInOriginalChannel: true} => {sendInOriginalChannel: false}

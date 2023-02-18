@@ -14,6 +14,6 @@ export async function addRemindee(interaction: ButtonInteraction<CacheType>) {
 	const userId = interaction.user.id;
 
 	// Add to db
-	await addReceiverToReminder(messageId, userId);
+	addReceiverToReminder(messageId, userId);
 	await interaction.reply({ content: ':white_check_mark: You will be reminded of this.', ephemeral: true });
 }
