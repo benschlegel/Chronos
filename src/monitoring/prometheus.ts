@@ -45,6 +45,10 @@ export const userbaseGauge = new client.Gauge({
 	help: 'Number of users using this bot.',
 });
 
+export const userbaseTimeGauge = new client.Gauge({
+	name: prefix + 'userbase_time',
+	help: 'The time it took to update the userbase.',
+});
 
 // Declare monitoring route
 server.get('/metrics', async () => {

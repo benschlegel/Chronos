@@ -16,9 +16,9 @@ import { previousPage } from './buttonEvents/listPage/previousPage';
 import { nextPage } from './buttonEvents/listPage/nextPage';
 import { refreshList } from './buttonEvents/listPage/refreshList';
 import { server } from './monitoring/startFastify';
-import { activeReminderAmountGauge, uptimeGauge } from './monitoring/prometheus';
+import { activeReminderAmountGauge, uptimeGauge, userbaseGauge } from './monitoring/prometheus';
 import { checkPing } from './intervalFunctions/checkPing';
-import { getGlobalActiveDocuments } from './utils/databaseAcces';
+import { getGlobalActiveDocuments, getUserbaseSize } from './utils/databaseAcces';
 import { commandHandler } from './handlers/command';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -47,6 +47,14 @@ console.log('level=trace msg="Fastify server is up." server="' + stringify(serve
 // Get docs and set them via prometheus
 getGlobalActiveDocuments().then((count) => {
 	activeReminderAmountGauge.set(count);
+});
+
+getUserbaseSize().then((res) => {
+	const arr = res.toArray();
+	arr.then((doc) => {
+		const size = doc[0]['size'];
+		userbaseGauge.set(size);
+	});
 });
 
 // sendReminders

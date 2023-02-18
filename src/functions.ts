@@ -1,5 +1,7 @@
 import chalk from 'chalk';
 import { APIEmbedField, GuildMember, PermissionFlagsBits, PermissionResolvable, TextChannel } from 'discord.js';
+import { userbaseGauge } from './monitoring/prometheus';
+import { addToUserbase } from './utils/databaseAcces';
 import { CreateReminder } from './utils/DBTypes';
 import { emojiCharacters } from './utils/emojiCharacters';
 
@@ -121,6 +123,20 @@ export function remindersToEmbedFields(reminders: CreateReminder[], currentPage:
 	}
 
 	return fields;
+}
+
+/**
+ * Tries to update the userbase prom gauge with an id. If id is already contained, no changes will be made.
+ * @param id user id to be added/checked
+ */
+export function updateUserbase(id: string) {
+	const endUserbaseTimer = userbaseGauge.startTimer();
+	addToUserbase(id).then((updateResult) => {
+		if (updateResult.modifiedCount > 0) {
+			userbaseGauge.inc(1);
+		}
+		endUserbaseTimer();
+	});
 }
 
 /**

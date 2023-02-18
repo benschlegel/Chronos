@@ -124,8 +124,26 @@ export async function addToUserbase(id: string) {
 
 
 export async function getUserbaseSize() {
-	return await metricCollection.findOne({ _id: userbaseID });
+	const aggregate = metricCollection.aggregate([
+		{
+			$project: {
+				_id: 0,
+				size: { $size: '$ids' },
+			},
+		},
+	]);
+	return aggregate;
 }
+
+export async function resetUserbase() {
+	metricCollection.updateOne(
+		{ _id: userbaseID },
+		{
+			$set: { ids: [] },
+		},
+	);
+}
+
 /**
  * Finds a document by id and updates the 'sendInOriginalChannel' attribute
  * e.g. {sendInOriginalChannel: true} => {sendInOriginalChannel: false}
