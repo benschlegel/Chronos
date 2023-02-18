@@ -1,6 +1,6 @@
 import chalk from 'chalk';
 import { APIEmbedField, GuildMember, PermissionFlagsBits, PermissionResolvable, TextChannel } from 'discord.js';
-import { userbaseGauge } from './monitoring/prometheus';
+import { userbaseGauge, userbaseTimeGauge } from './monitoring/prometheus';
 import { addToUserbase } from './utils/databaseAcces';
 import { CreateReminder } from './utils/DBTypes';
 import { emojiCharacters } from './utils/emojiCharacters';
@@ -130,7 +130,7 @@ export function remindersToEmbedFields(reminders: CreateReminder[], currentPage:
  * @param id user id to be added/checked
  */
 export function updateUserbase(id: string) {
-	const endUserbaseTimer = userbaseGauge.startTimer();
+	const endUserbaseTimer = userbaseTimeGauge.startTimer();
 	addToUserbase(id).then((updateResult) => {
 		if (updateResult.modifiedCount > 0) {
 			userbaseGauge.inc(1);

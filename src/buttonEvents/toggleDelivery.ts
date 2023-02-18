@@ -1,5 +1,5 @@
 import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
-import { getReminderHeaderText, updateUserbase } from '../functions';
+import { getReminderHeaderText } from '../functions';
 import { isUserReminderOwner, findAndToggleDelivery } from '../utils/databaseAcces';
 
 export async function toggleDelivery(interaction: ButtonInteraction<CacheType>) {
@@ -14,8 +14,6 @@ export async function toggleDelivery(interaction: ButtonInteraction<CacheType>) 
 		messageId = embed.data.footer.text;
 	}
 	const userId = interaction.user.id;
-	// Prometheus logging
-	updateUserbase(userId);
 
 	// Check permissions
 	const isOwner = await isUserReminderOwner(messageId, userId);

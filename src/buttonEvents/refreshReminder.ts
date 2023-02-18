@@ -1,6 +1,6 @@
 import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
 import { OriginalReminderEmbed } from '../components/embeds';
-import { formattedDateTimeDifference, formatDate, updateUserbase } from '../functions';
+import { formattedDateTimeDifference, formatDate } from '../functions';
 import { findReminderById } from '../utils/databaseAcces';
 
 export async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
@@ -9,10 +9,6 @@ export async function refreshReminder(interaction: ButtonInteraction<CacheType>)
 		console.log('level=trace button="refreshReminder" error="Bot does not have permissions in this channel." channel="' + interaction.channelId + '"');
 		return;
 	}
-
-	// Prometheus logging
-	const userId = interaction.user.id;
-	updateUserbase(userId);
 
 	// Check if used in '/show', parse messageId from footer
 	const receivedEmbed = interaction.message.embeds[0];

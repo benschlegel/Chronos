@@ -1,7 +1,7 @@
 import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
 import { activeReminderAmountGauge } from '../monitoring/prometheus';
 import { OriginalReminderEmbed } from '../components/embeds';
-import { formatDate, updateUserbase } from '../functions';
+import { formatDate } from '../functions';
 import { isUserReminderOwner, isUserReminderParticipant, removeUserFromReminder, setRemindersDone, findReminderById } from '../utils/databaseAcces';
 
 export async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
@@ -19,8 +19,6 @@ export async function cancelReminder(interaction: ButtonInteraction<CacheType>) 
 		messageId = embed.data.footer.text;
 	}
 	const userId = interaction.user.id;
-	// Prometheus logging
-	updateUserbase(userId);
 
 	// Check permissions
 	const isOwner = await isUserReminderOwner(messageId, userId);
