@@ -135,7 +135,9 @@ client.on('interactionCreate', async interaction => {
 
 // Log in to Discord with your client's token
 const start = performance.now();
-client.login(process.env['TOKEN']);
+client.login(process.env['TOKEN']).catch(err => {
+	console.log('level=error msg="could not log in!" error="' + stringify(err) + '"');
+});
 const end = performance.now();
 console.log('level=info msg="login in took" data=' + (end - start) + 'ms');
 
