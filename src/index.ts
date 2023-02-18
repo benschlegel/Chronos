@@ -19,6 +19,7 @@ import { server } from './monitoring/startFastify';
 import { activeReminderAmountGauge, uptimeGauge } from './monitoring/prometheus';
 import { checkPing } from './intervalFunctions/checkPing';
 import { getGlobalActiveDocuments } from './utils/databaseAcces';
+import { commandHandler } from './handlers/command';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
@@ -85,12 +86,7 @@ client.once(Events.ClientReady, c => {
 // load commands
 client.slashCommands = new Collection<string, SlashCommand>();
 
-// load handlers
-const handlersDir = join(__dirname, './handlers');
-readdirSync(handlersDir).forEach(handler => {
-	// eslint-disable-next-line @typescript-eslint/no-var-requires
-	require(`${handlersDir}/${handler}`)(client);
-});
+commandHandler(client);
 
 client.on('interactionCreate', async interaction => {
 	if (interaction.isButton()) {

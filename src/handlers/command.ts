@@ -6,30 +6,21 @@ import { join } from 'path';
 import { SlashCommand } from '../types';
 import { stringify } from '../functions';
 import * as listReminders from '../commands/listReminders';
-import * as remindme from '../commands/listReminders';
-import * as showReminder from '../commands/listReminders';
+import * as remindme from '../commands/remindme';
+import * as showReminder from '../commands/showReminder';
 const process = require('process');
 
-module.exports = (client : Client) => {
+export function commandHandler(client: Client) {
+
 	const slashCommands : SlashCommandBuilder[] = [];
 
-	// TODO: add new commands here
+	// TODO: add new commands here (+ add import * ...)
 	const commands = [listReminders, remindme, showReminder];
 
 	for (const command of commands.map(c => c.default)) {
 		slashCommands.push(command.command);
 		client.slashCommands.set(command.command.name, command);
 	}
-
-
-	// const slashCommandsDir = join(__dirname, '../commands');
-	// readdirSync(slashCommandsDir).forEach(file => {
-	// 	if (!file.endsWith('.ts')) return;
-	// 	const command : SlashCommand = require(`${slashCommandsDir}/${file}`).default;
-	// 	slashCommands.push(command.command);
-	// 	client.slashCommands.set(command.command.name, command);
-	// });
-
 
 	const rest = new REST({ version: '10' }).setToken(process.env['TOKEN']);
 
@@ -50,4 +41,4 @@ module.exports = (client : Client) => {
 			console.log('level=error msg="something went wrong while executing a command" error="' + stringify(error) + '"');
 		}
 	})();
-};
+}
