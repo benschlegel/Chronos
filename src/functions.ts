@@ -1,11 +1,10 @@
 import chalk from 'chalk';
 import { APIEmbedField, GuildMember, PermissionFlagsBits, PermissionResolvable, TextChannel } from 'discord.js';
 import { CreateReminder } from './utils/DBTypes';
+import { emojiCharacters } from './utils/emojiCharacters';
 
 export const MAX_ITEMS_PER_PAGE = 4;
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const emojiCharacters = require('./utils/emojiCharacters');
 
 type colorType = 'text' | 'variable' | 'error'
 
