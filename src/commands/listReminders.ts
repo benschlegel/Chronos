@@ -2,7 +2,7 @@ import { APIEmbedField, ChatInputCommandInteraction, EmbedBuilder, SlashCommandB
 import { allUserRemindersMax, getAllUserReminders, getallUserRemindersPage } from '../utils/databaseAcces';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { componentParamType, SlashCommand } from '../types';
-import { formatDate, getEmojiFromIndex, getReminderListFooterText, remindersToEmbedFields, stringify } from '../functions';
+import { formatDate, getEmojiFromIndex, getReminderListFooterText, remindersToEmbedFields, stringify, updateUserbase } from '../functions';
 import { listButtonRow2, listButtonRow2DisableNext, listButtonRow2DisablePrev, listButtonRow2DisablePrevNext } from '../components/buttons';
 import { promNumRequests } from '../monitoring/prometheus';
 
@@ -18,8 +18,9 @@ const command : SlashCommand = {
 	async execute(interaction: ChatInputCommandInteraction) {
 		try {
 			// prometheus logging
-			promNumRequests.inc({ listReminders: 1 });
 			const commandUserId = interaction.user.id;
+			promNumRequests.inc({ listReminders: 1 });
+			updateUserbase(commandUserId);
 
 			console.log('level=trace command="/listReminders" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
 			// Get all reminders

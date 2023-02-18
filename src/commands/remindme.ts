@@ -5,7 +5,7 @@ import { componentParamType, SlashCommand } from '../types';
 import * as chrono from 'chrono-node';
 import { createReminder } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
-import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify } from '../functions';
+import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify, updateUserbase } from '../functions';
 import { activeReminderAmountGauge, promNumRequests } from '../monitoring/prometheus';
 
 
@@ -38,6 +38,8 @@ const command : SlashCommand = {
 		const mention = interaction.options.get(optionMention)?.value as string;
 		const commandUserId = interaction.user.id;
 		console.log('level=trace command="/remindme" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
+
+		updateUserbase(commandUserId);
 
 		const chronoResult = chrono.parse(reminder);
 

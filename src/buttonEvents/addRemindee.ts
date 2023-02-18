@@ -1,4 +1,5 @@
 import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
+import { updateUserbase } from '../functions';
 import { addReceiverToReminder } from '../utils/databaseAcces';
 
 export async function addRemindee(interaction: ButtonInteraction<CacheType>) {
@@ -12,6 +13,8 @@ export async function addRemindee(interaction: ButtonInteraction<CacheType>) {
 		messageId = embed.data.footer.text;
 	}
 	const userId = interaction.user.id;
+	// Prometheus logging
+	updateUserbase(userId);
 
 	// Add to db
 	addReceiverToReminder(messageId, userId);

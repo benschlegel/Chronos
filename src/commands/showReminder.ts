@@ -3,7 +3,7 @@ import { getAllUserReminders } from '../utils/databaseAcces';
 import { buttonRow1, buttonRow1DMShow, buttonRow2 } from '../components/buttons';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { componentParamType, SlashCommand } from '../types';
-import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify } from '../functions';
+import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify, updateUserbase } from '../functions';
 import { promNumRequests } from '../monitoring/prometheus';
 
 
@@ -26,9 +26,10 @@ const command : SlashCommand = {
 		//
 		try {
 			// prometheus logging
-			promNumRequests.inc({ showReminders: 1 });
-
 			const commandUserId = interaction.user.id;
+			promNumRequests.inc({ showReminders: 1 });
+			updateUserbase(commandUserId);
+
 
 			// User facing indizes start at 1, substract one to get array index
 			const index = (interaction.options.get(optionIndexTitle)?.value as number) - 1;
