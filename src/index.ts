@@ -88,7 +88,6 @@ client.once(Events.ClientReady, c => {
 	client.user?.setActivity('/remindme');
 });
 
-// TODO: rename reminder attributes
 // TODO: on full day,
 
 // load commands
