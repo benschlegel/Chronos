@@ -1,4 +1,3 @@
-import chalk from 'chalk';
 import { APIEmbedField, GuildMember, PermissionFlagsBits, PermissionResolvable, TextChannel } from 'discord.js';
 import { userbaseGauge, userbaseTimeGauge } from './monitoring/prometheus';
 import { addToUserbase } from './utils/databaseAcces';
@@ -17,11 +16,6 @@ const themeColors = {
 };
 
 export const getThemeColor = (color: colorType) => Number(`0x${themeColors[color].substring(1)}`);
-
-// eslint-disable-next-line no-shadow
-export const color = (color: colorType, message: any) => {
-	return chalk.hex(themeColors[color])(message);
-};
 
 export const checkPermissions = (member: GuildMember, permissions: Array<PermissionResolvable>) => {
 	const neededPermissions: PermissionResolvable[] = [];
