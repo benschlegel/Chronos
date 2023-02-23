@@ -93,6 +93,7 @@ client.once(Events.ClientReady, c => {
 // load commands
 client.slashCommands = new Collection<string, SlashCommand>();
 
+// load handler
 commandHandler(client);
 
 client.on('interactionCreate', async interaction => {
