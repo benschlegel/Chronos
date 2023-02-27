@@ -20,6 +20,7 @@ import { activeReminderAmountGauge, uptimeGauge, userbaseGauge } from './monitor
 import { checkPing } from './intervalFunctions/checkPing';
 import { getGlobalActiveDocuments, getUserbaseSize } from './utils/databaseAcces';
 import { commandHandler } from './handlers/command';
+import * as cron from 'node-cron';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
@@ -57,16 +58,8 @@ getUserbaseSize().then((res) => {
 	});
 });
 
-// sendReminders
-setTimeout(() => {
-	// Trigger all reminders that are due
-	console.log('level=debug msg="triggering timeout, starting interval"');
-
-	// Send once because setInterval waits 1 full interval before starting
-	// Fixes problem where server waits for full minute, then another minute (interval)
-	sendReminders();
-	setInterval(sendReminders, reminderInterval);
-}, timeout);
+// sendReminders, triggers "every first second", once per minute
+cron.schedule('1 * * * * *', sendReminders);
 
 // Other intervals
 setInterval(deleteReminders, deleteInterval);
