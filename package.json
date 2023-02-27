@@ -13,6 +13,7 @@
     "discord.js": "^14.7.1",
     "fastify": "^4.13.0",
     "mongodb": "^4.13.0",
+    "node-cron": "^3.0.2",
     "prom-client": "^14.1.1",
     "ts-node": "^10.9.1"
   },

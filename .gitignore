@@ -140,6 +140,7 @@ docker-compose.yml
 # scripts
 src/scripts/
 pushDocker.ps1
+pushDocker_versioned.ps1
 
 # build dir
 build/
