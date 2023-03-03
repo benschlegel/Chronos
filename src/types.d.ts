@@ -49,7 +49,7 @@ declare module 'discord.js' {
 export type componentParamType = (APIActionRowComponent<APIMessageActionRowComponent> | JSONEncodable<APIActionRowComponent<APIMessageActionRowComponent>> | ActionRowData<any>)[] | undefined
 
 export type ButtonCustomID = 'add-remindee' | 'edit-reminder' | 'cancel-reminder' | 'toggle-delivery' | 'refresh-reminder'
-                            | 'previous-page' | 'next-page' | 'refresh-page';
+                            | 'previous-page' | 'next-page' | 'refresh-page' | 'delete-reminder';
 
 export type ModalCustomID = 'text-option-modal'
 

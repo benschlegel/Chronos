@@ -5,6 +5,7 @@ import { stringify, formatDate } from '../functions';
 import { deleteReminders, findDueReminders, setReminderDone, setRemindersDone } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
 import { sentReminderAmountGauge, reminderTimeGauge, activeReminderAmountGauge } from '../monitoring/prometheus';
+import { deleteReminderButton } from '../components/buttons';
 
 let doneIDs: string[] = [];
 /**
@@ -100,6 +101,7 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 				embeds: [
 					reminderEmbed,
 				],
+				components: [deleteReminderButton],
 			}).then(msg => {
 			console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" delivery=channel mentions="' + msg.mentions.parsedUsers + '"');
 			// setReminderDone(reminder._id);
@@ -124,6 +126,7 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 					embeds: [
 						reminderEmbed,
 					],
+					components: [deleteReminderButton],
 				}).then(msg => {
 				console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" id="' + receiverId + '" delivery=DM mentions="' + msg.mentions.parsedUsers + '"');
 				// setReminderDone(reminder._id);

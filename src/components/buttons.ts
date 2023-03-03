@@ -13,6 +13,7 @@ const refreshReminderID: ButtonCustomID = 'refresh-reminder';
 const prevPageID: ButtonCustomID = 'previous-page';
 const nextPageID: ButtonCustomID = 'next-page';
 const refreshPageID: ButtonCustomID = 'refresh-page';
+const deleteReminderID: ButtonCustomID = 'delete-reminder';
 export const buttonRow1 = new ActionRowBuilder<ButtonBuilder>()
 	.addComponents(
 		new ButtonBuilder()
@@ -157,4 +158,13 @@ export const listButtonRow2DisablePrevNext = new ActionRowBuilder<ButtonBuilder>
 			.setCustomId(refreshPageID)
 			.setEmoji('🔄')
 			.setStyle(ButtonStyle.Secondary),
+	);
+
+export const deleteReminderButton = new ActionRowBuilder<ButtonBuilder>()
+	.addComponents(
+		new ButtonBuilder()
+			.setCustomId(deleteReminderID)
+			.setEmoji('✖')
+			.setLabel('Delete message')
+			.setStyle(ButtonStyle.Danger),
 	);
