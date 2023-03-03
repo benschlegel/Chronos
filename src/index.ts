@@ -21,6 +21,7 @@ import { checkPing } from './intervalFunctions/checkPing';
 import { getGlobalActiveDocuments, getUserbaseSize } from './utils/databaseAcces';
 import { commandHandler } from './handlers/command';
 import * as cron from 'node-cron';
+import { deleteReminderMessage } from './buttonEvents/sentReminder/deleteReminder';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
@@ -108,6 +109,8 @@ client.on('interactionCreate', async interaction => {
 			await nextPage(interaction);
 		} else if (interaction.customId === 'refresh-page' as ButtonCustomID) {
 			await refreshList(interaction);
+		} else if (interaction.customId === 'delete-reminder' as ButtonCustomID) {
+			await deleteReminderMessage(interaction);
 		}
 	}
 
