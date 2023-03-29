@@ -69,6 +69,7 @@ setInterval(checkAliveAndRestart, checkAliveInterval);
 setInterval(checkPing, pingInterval);
 
 // Create a new client instance
+// TODO: remove duplicate intents (IntentBitField.Flags = GatewayIntentBits)
 export const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.DirectMessages, GatewayIntentBits.DirectMessageReactions, IntentsBitField.Flags.DirectMessages, IntentsBitField.Flags.DirectMessageReactions], partials: [Partials.Channel] });
 
 // When the client is ready, run this code (only once)
