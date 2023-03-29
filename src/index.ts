@@ -22,6 +22,7 @@ import { getGlobalActiveDocuments, getUserbaseSize } from './utils/databaseAcces
 import { commandHandler } from './handlers/command';
 import * as cron from 'node-cron';
 import { deleteReminderMessage } from './buttonEvents/sentReminder/deleteReminder';
+import { handleDM } from './messageEvents/directMessage';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const process = require('process');
@@ -93,6 +94,7 @@ client.slashCommands = new Collection<string, SlashCommand>();
 commandHandler(client);
 
 client.on('interactionCreate', async interaction => {
+	// Handle button events
 	if (interaction.isButton()) {
 		if (interaction.customId === 'add-remindee' as ButtonCustomID) {
 			await addRemindee(interaction);
@@ -133,6 +135,13 @@ client.on('interactionCreate', async interaction => {
 		console.log('level=error msg="There was an error while executing this command!" command="' + command.command?.name + '" error="' + JSON.stringify(error).replaceAll('"', '\'') + '"');
 		await interaction.reply({ content: 'There was an error while executing this command!', ephemeral: true });
 	}
+});
+
+// Handle direct messages (without commands)
+client.on('messageCreate', async message => {
+	if (message.author.bot) return;
+	console.log('level=trace msg="Direct message received." id="' + message.author.id + '"');
+	await handleDM(message);
 });
 
 // Log in to Discord with your client's token
