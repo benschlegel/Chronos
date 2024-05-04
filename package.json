@@ -9,20 +9,20 @@
     "build": "esbuild src/index.ts --bundle --platform=node --outfile=build/index.js"
   },
   "dependencies": {
-    "chrono-node": "^2.5.0",
-    "discord.js": "^14.7.1",
-    "fastify": "^4.13.0",
-    "mongodb": "^4.13.0",
-    "node-cron": "^3.0.2",
-    "prom-client": "^14.1.1",
-    "ts-node": "^10.9.1"
+    "chrono-node": "^2.7.5",
+    "discord.js": "^14.14.1",
+    "fastify": "^4.26.2",
+    "mongodb": "^6.6.0",
+    "node-cron": "^3.0.3",
+    "prom-client": "^15.1.2",
+    "ts-node": "^10.9.2"
   },
   "devDependencies": {
     "@types/node": "^18.13.0",
     "@types/node-cron": "^3.0.7",
     "@typescript-eslint/eslint-plugin": "^5.47.1",
     "@typescript-eslint/parser": "^5.47.1",
-    "esbuild": "^0.17.8",
+    "esbuild": "^0.20.2",
     "eslint": "^8.31.0",
     "typescript": "^4.9.4"
   }
