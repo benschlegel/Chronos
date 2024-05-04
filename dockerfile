@@ -1,15 +1,14 @@
-FROM node:latest AS builder
-WORKDIR /app
-COPY . .
-RUN yarn install
+FROM oven/bun
 
-RUN yarn build
+# Copy the lock and package file
+COPY bun.lockb .
+COPY package.json .
 
-FROM alpine
-RUN apk add --update nodejs
+# Install dependencies
+RUN bun install --frozen-lockfile
 
-WORKDIR /app
+# Copy your source code
+# If only files in the src folder changed, this is the only step that gets executed!
+COPY src ./src
 
-COPY --from=builder /app/build/index.js ./index.js
-
-CMD ["node", "index.js"]
+CMD ["bun", "src/index.ts"]

@@ -1,4 +1,4 @@
-import { server } from '../monitoring/startFastify';
+import { stringify } from '../functions';
 import * as client from 'prom-client';
 
 const collectDefaultMetrics = client.collectDefaultMetrics;
@@ -51,6 +51,17 @@ export const userbaseTimeGauge = new client.Gauge({
 });
 
 // Declare monitoring route
-server.get('/metrics', async () => {
-	return await client.register.metrics();
+Bun.serve({
+	port: 80,
+	async fetch(req) {
+		const url = new URL(req.url);
+		if (url.pathname === '/metrics') {
+			return new Response(await client.register.metrics());
+		}
+		return new Response('404!');
+	},
+	error(error) {
+		console.log('level=error msg="bun serve error" error="' + stringify(error) + '"');
+		process.exit(1);
+	},
 });

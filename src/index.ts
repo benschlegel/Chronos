@@ -1,9 +1,6 @@
 // Require the necessary discord.js classes
 import { Client, Collection, Events, GatewayIntentBits, IntentsBitField, InteractionType, Partials } from 'discord.js';
 import { ButtonCustomID, ModalCustomID, SlashCommand } from './types';
-import { readdirSync } from 'fs';
-import { join } from 'path';
-
 import { stringify } from './functions';
 import { refreshReminder } from './buttonEvents/refreshReminder';
 import { addRemindee } from './buttonEvents/addRemindee';
@@ -15,12 +12,11 @@ import { editReminder } from './buttonEvents/editReminder';
 import { previousPage } from './buttonEvents/listPage/previousPage';
 import { nextPage } from './buttonEvents/listPage/nextPage';
 import { refreshList } from './buttonEvents/listPage/refreshList';
-import { server } from './monitoring/startFastify';
 import { activeReminderAmountGauge, uptimeGauge, userbaseGauge } from './monitoring/prometheus';
 import { checkPing } from './intervalFunctions/checkPing';
 import { getGlobalActiveDocuments, getUserbaseSize } from './utils/databaseAcces';
 import { commandHandler } from './handlers/command';
-import * as cron from 'node-cron';
+import { Cron } from 'croner';
 import { deleteReminderMessage } from './buttonEvents/sentReminder/deleteReminder';
 import { handleDM } from './messageEvents/directMessage';
 
@@ -44,7 +40,7 @@ let checkAliveInterval = 30 * 1000;
 console.log('level=trace msg="Node.js version: ' + process.version + '"');
 console.log('level=trace msg"Package versions: ' + stringify(process.versions) + '"');
 console.log('level=debug msg="server startup waiting" data="' + timeout + '"');
-console.log('level=trace msg="Fastify server is up." server="' + stringify(server) + '"');
+// console.log('level=trace msg="Fastify server is up." server="' + stringify(server) + '"');
 
 // Set prometheus defaults
 // Get docs and set them via prometheus
@@ -61,7 +57,7 @@ getUserbaseSize().then((res) => {
 });
 
 // sendReminders, triggers "every first second", once per minute
-cron.schedule('1 * * * * *', sendReminders);
+Cron('1 * * * * *', { timezone: 'Europe/Vienna' }, sendReminders);
 
 // Other intervals
 setInterval(deleteReminders, deleteInterval);
@@ -169,11 +165,11 @@ client.on('shardDisconnect', (message) => {
 	console.log('level=error type=shardDisconnect msg="' + stringify(message) + '"');
 });
 
-client.rest.on('restDebug', (message) => {
+client.rest.on('restDebug', (message: any) => {
 	console.log('level=trace type=restDebug msg="' + stringify(message) + '"');
 });
 
-client.rest.on('rateLimited', (message) => {
+client.rest.on('rateLimited', (message: any) => {
 	console.log('level=warn msg="rate limited!" data="' + stringify(message) + '"');
 });
 
