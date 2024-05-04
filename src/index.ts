@@ -84,8 +84,6 @@ client.once(Events.ClientReady, c => {
 	client.user?.setActivity('/remindme');
 });
 
-// TODO: on full day,
-
 // load commands
 client.slashCommands = new Collection<string, SlashCommand>();
 

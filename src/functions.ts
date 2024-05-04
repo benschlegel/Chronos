@@ -248,6 +248,7 @@ export async function stringToReminder(reminderInput: string, interaction: Messa
 	// Parse to chrono
 	const chronoResult = chrono.parse(reminderInput);
 
+	// TODO: move this out, handle error outside of this function (return undefined and handle)
 	if (chronoResult.length === 0) {
 		await interaction.reply({ content: 'There was an error while executing this command.\nCould not find valid date for reminder.', ephemeral: true });
 		return undefined;
