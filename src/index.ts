@@ -55,8 +55,7 @@ getGlobalActiveDocuments().then((count) => {
 getUserbaseSize().then((res) => {
 	const arr = res.toArray();
 	arr.then((doc) => {
-		// TODO: change this so it works even if doc doesnt exist in DB yet
-		const size = doc[0]['size'];
+		const size = doc.length > 0 ? doc[0]['size'] : 0;
 		userbaseGauge.set(size);
 	});
 });

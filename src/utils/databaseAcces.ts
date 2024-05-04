@@ -119,6 +119,7 @@ export async function addToUserbase(id: string) {
 		{
 			$addToSet: { ids: id },
 		},
+		{ upsert: true },
 	);
 }
 
@@ -141,6 +142,7 @@ export async function resetUserbase() {
 		{
 			$set: { ids: [] },
 		},
+		{ upsert: true },
 	);
 }
 
