@@ -1,8 +1,12 @@
-import { APIEmbedField, GuildMember, PermissionFlagsBits, PermissionResolvable, TextChannel } from 'discord.js';
-import { userbaseGauge, userbaseTimeGauge } from './monitoring/prometheus';
-import { addToUserbase } from './utils/databaseAcces';
-import { CreateReminder } from './utils/DBTypes';
+import { APIEmbedField, CacheType, ChatInputCommandInteraction, EmbedBuilder, GuildMember, InteractionReplyOptions, Message, PermissionFlagsBits, PermissionResolvable, TextChannel } from 'discord.js';
+import { activeReminderAmountGauge, userbaseGauge, userbaseTimeGauge } from './monitoring/prometheus';
+import { addToUserbase, createReminder } from './utils/databaseAcces';
+import { CreateReminder, TempReminder as ParsedReminder } from './utils/DBTypes';
 import { emojiCharacters } from './utils/emojiCharacters';
+import * as chrono from 'chrono-node';
+import { buttonRow1DMReminder, buttonRow2, buttonRow1 } from './components/buttons';
+import { OriginalReminderEmbed } from './components/embeds';
+import { componentParamType } from './types';
 
 export const MAX_ITEMS_PER_PAGE = 4;
 
@@ -235,4 +239,95 @@ export function stringify(input: any) {
 
 export function randomIntFromInterval(min: number, max: number) { // min and max included
 	return Math.floor(Math.random() * (max - min + 1) + min);
+}
+
+/**
+ * Parses a string to reminder (used in /remindme and dm command)
+ * also replies with error message (via interaction), if anything goes wrong
+ */
+export async function stringToReminder(reminderInput: string, interaction: Message | ChatInputCommandInteraction<CacheType>) {
+	// Parse to chrono
+	const chronoResult = chrono.parse(reminderInput);
+
+	if (chronoResult.length === 0) {
+		await interaction.reply({ content: 'There was an error while executing this command.\nCould not find valid date for reminder.', ephemeral: true });
+		return undefined;
+	}
+
+	const reminderDate = chronoResult[0].date();
+	reminderDate.setSeconds(0);
+
+	// Get date text (e.g. "in 2 hours" and remove it from original promt), then trim trailing/leading whitespace
+	const timeRemainingText = chronoResult[0].text;
+	const reminderContent = reminderInput.replace(timeRemainingText, '').trim();
+	console.log('level=trace message="Parsing reminder date." dateText="' + timeRemainingText + '"');
+
+	const reminder: ParsedReminder = {
+		reminderContent: reminderContent,
+		reminderDate: reminderDate,
+	};
+
+	return reminder;
+}
+
+/**
+ * Converts a "CreateReminder" to the appropriate embed
+ * @param reminder reminder to be converted
+ * @returns finished embed
+ */
+export function stringToReminderEmbed(reminder: ParsedReminder): EmbedBuilder {
+	const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
+		.addFields(
+			{ name: '⏳ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
+			{ name: '\u200B', value: '\u200B' },
+			{ name:  'Date', value: '📅 ' + formatDate(reminder.reminderDate) },
+			{ name: 'In', value: '🗓️ ' + formattedDateTimeDifference(reminder.reminderDate) },
+		)
+		.setTimestamp(new Date());
+
+	return reminderEmbed;
+}
+
+export function interactionToRemindmeButtons(isDMBased: boolean) {
+	const components: InteractionReplyOptions['components'] = [];
+
+	// Use different buttons in dm/channel
+	if (isDMBased) {
+		components.push(buttonRow1DMReminder, buttonRow2);
+	} else {
+		components.push(buttonRow1, buttonRow2);
+	}
+
+	return components;
+}
+
+/**
+ *
+ * @param message Message to create reminder from (used for messageId, channelId, etc)
+ * @param reminder TempReminder to create reminder from
+ * @param userId what user started command
+ * @param mention if reminder contains mention
+ */
+export async function createReminderFromMessage(message: Message, reminder: ParsedReminder, userId: string, mention?: string) {
+	// Update prometheus (-1, one reminder got sent)
+	activeReminderAmountGauge.inc(1);
+
+	const newReminder: CreateReminder = {
+		_id: message.id,
+		channelId: message.channelId,
+		receiverIds: [userId],
+		reminderContent: reminder.reminderContent,
+		reminderDate: reminder.reminderDate,
+		sendInOriginalChannel: false,
+		isComplete: false,
+	};
+
+	// Set optional mention if exists
+	if (mention) {
+		newReminder.mention = mention;
+		newReminder.sendInOriginalChannel = true;
+	}
+
+	console.log('level=info msg="creating new reminder" data="' + JSON.stringify(newReminder).replaceAll('"', '\'') + '" user="' + userId + '"');
+	createReminder(newReminder);
 }

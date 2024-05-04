@@ -11,6 +11,12 @@ export interface CreateReminder {
   mention?: string;
 }
 
+// Temporary reminder
+export interface TempReminder {
+  reminderContent: string;
+  reminderDate: Date;
+}
+
 // used for testing
 export interface DummyCreateReminder {
   channelId: string;
