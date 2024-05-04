@@ -5,6 +5,7 @@ import { updateUserbase } from '../functions';
 export async function handleDM(message: Message) {
 	// Get content from message
 	const reminder = message.content;
+	console.log('DM received: ', reminder);
 	const commandUserId = message.author.id;
 
 	// Prometheus

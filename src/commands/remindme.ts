@@ -1,18 +1,14 @@
-import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
-import { buttonRow1, buttonRow1DMReminder, buttonRow2 } from '../components/buttons';
-import { OriginalReminderEmbed } from '../components/embeds';
-import { componentParamType, SlashCommand } from '../types';
-import * as chrono from 'chrono-node';
-import { createReminder } from '../utils/databaseAcces';
-import { CreateReminder } from '../utils/DBTypes';
-import { createReminderFromMessage, formatDate, formattedDateTimeDifference, getReminderHeaderText, interactionToRemindmeButtons, stringify, stringToReminder, stringToReminderEmbed, updateUserbase } from '../functions';
-import { activeReminderAmountGauge, promNumRequests } from '../monitoring/prometheus';
+import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
+import { SlashCommand } from '../types';
+import { createReminderFromMessage, getReminderHeaderText, interactionToRemindmeButtons, stringify, stringToReminder, stringToReminderEmbed, updateUserbase } from '../functions';
+import { promNumRequests } from '../monitoring/prometheus';
 
 
 // Name of options
 const optionTitle = 'reminder';
 const optionMention = 'mention';
-const optionDelivery = 'deliver-in-dm';
+// TODO: implement
+// const optionDelivery = 'deliver-in-dm';
 
 const command : SlashCommand = {
 	command: new SlashCommandBuilder()
@@ -42,11 +38,11 @@ const command : SlashCommand = {
 		updateUserbase(commandUserId);
 
 		// Generate reminder embed
-		const tempReminder = await stringToReminder(reminder, interaction);
-		if (!tempReminder) return;
+		const parsedReminder = await stringToReminder(reminder, interaction);
+		if (!parsedReminder) return;
 		if (!interaction.channel) return;
 
-		const reminderEmbed = stringToReminderEmbed(tempReminder);
+		const reminderEmbed = stringToReminderEmbed(parsedReminder);
 		const components = interactionToRemindmeButtons(interaction.channel?.isDMBased());
 
 		interaction.reply({
@@ -65,7 +61,7 @@ const command : SlashCommand = {
 			}
 
 			// Create reminder
-			createReminderFromMessage(message, tempReminder, commandUserId, mention);
+			createReminderFromMessage(message, parsedReminder, commandUserId, mention);
 		});
 	},
 };
