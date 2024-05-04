@@ -28,7 +28,6 @@ export async function handleDM(message: Message) {
 		if (!msg) {
 			return;
 		}
-
 		// Create reminder
 		createReminderFromMessage(msg, parsedReminder, commandUserId);
 	});

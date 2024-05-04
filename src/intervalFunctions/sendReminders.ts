@@ -1,4 +1,4 @@
-import { EmbedBuilder, TextChannel } from 'discord.js';
+import { EmbedBuilder, TextBasedChannel, TextChannel } from 'discord.js';
 import { client } from '../index';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { stringify, formatDate } from '../functions';
@@ -15,7 +15,6 @@ let doneIDs: string[] = [];
 export async function sendReminders() {
 	console.log('level=info msg="sending reminders now"');
 
-	// TODO: maybe remove regular logging
 	// Start timer
 	const endFind = reminderTimeGauge.startTimer({ find: 'find' });
 	findDueReminders().then(async (reminders) => {
@@ -73,6 +72,10 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 			{ name:  'Date', value: '📅 ' + formatDate(reminder.reminderDate) },
 		).setTimestamp(new Date());
 
+	// TODO: make optional in config
+	// Delete original message before sending out reminder
+	(client.channels.cache.get(reminder.channelId) as TextBasedChannel).messages.delete(reminder._id);
+
 	// Check if bot should send dm or in original channel
 	if (reminder.sendInOriginalChannel) {
 		// Convert all ids to discord "@" tags to be used in the message later
@@ -93,7 +96,6 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 		}
 
 		const text = 'Reminder: ' + reminder.reminderContent + '\n' + discordTags.join('\n');
-
 
 		// Send response
 		const promise = channel.send(
@@ -117,6 +119,8 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 
 		return [promise];
 	} else {
+		// Send in DM
+
 		const promises = [];
 		for (const receiverId of reminder.receiverIds) {
 			const text = 'Reminder: ' + reminder.reminderContent;
