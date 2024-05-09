@@ -13,6 +13,7 @@
     "@types/bun": "^1.1.1",
     "chrono-node": "^2.7.5",
     "croner": "^8.0.2",
+    "dayjs": "^1.11.11",
     "discord.js": "^14.14.1",
     "fastify": "^4.26.2",
     "mongodb": "^6.6.0",
