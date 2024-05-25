@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, CommandInteraction, Collection, PermissionResolvable, Message, AutocompleteInteraction, ChatInputCommandInteraction, ActionRowData, APIActionRowComponent, APIMessageActionRowComponent, JSONEncodable } from 'discord.js';
+import { SlashCommandBuilder, Collection, PermissionResolvable, Message, AutocompleteInteraction, ChatInputCommandInteraction, ActionRowData, APIActionRowComponent, APIMessageActionRowComponent, JSONEncodable } from 'discord.js';
 
 export interface SlashCommand {
     command: SlashCommandBuilder | any,
@@ -24,18 +24,6 @@ export interface BotEvent {
     name: string,
     once?: boolean | false,
     execute: (...args: any) => void
-}
-
-declare global {
-    namespace NodeJS {
-        interface ProcessEnv {
-            TOKEN: string,
-            CLIENT_ID: string,
-            PREFIX: string,
-            MONGO_URI: string,
-            MONGO_DATABASE_NAME: string
-        }
-    }
 }
 
 declare module 'discord.js' {
