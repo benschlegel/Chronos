@@ -67,7 +67,7 @@ setInterval(checkPing, pingInterval);
 
 // Create a new client instance
 // TODO: remove duplicate intents (IntentBitField.Flags = GatewayIntentBits)
-export const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.DirectMessages, GatewayIntentBits.DirectMessageReactions, IntentsBitField.Flags.DirectMessages, IntentsBitField.Flags.DirectMessageReactions], partials: [Partials.Channel] });
+export const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.DirectMessages, GatewayIntentBits.DirectMessageReactions, IntentsBitField.Flags.DirectMessages, IntentsBitField.Flags.DirectMessageReactions], partials: [Partials.Channel], presence: { activities: [{ name: '/remindme' }] } });
 
 // When the client is ready, run this code (only once)
 // We use 'c' for the event parameter to keep it separate from the already defined 'client'
@@ -97,9 +97,6 @@ client.once(Events.ClientReady, c => {
 	logInfo(`type=config msg="delete interval" data="${ deleteInterval }ms"`);
 	logInfo(`type=config msg="check alive and restart interval" data="${ checkAliveInterval }ms"`);
 	logInfo(`type=config msg="ping interval" data="${ pingInterval }ms"`);
-
-	// TODO: move to constructor (https://github.com/discord/discord-api-docs/issues/834)
-	client.user?.setActivity('/remindme');
 });
 
 // load commands
