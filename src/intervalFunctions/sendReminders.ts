@@ -105,7 +105,7 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 				],
 				components: [deleteReminderButton],
 			}).then(msg => {
-			console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" delivery=channel mentions="' + msg.mentions.parsedUsers + '"');
+			console.log('level=debug command="sendReminder" reminderTitle="' + reminder.reminderContent + '" delivery=channel mentions="' + msg.mentions.parsedUsers + '"');
 			// setReminderDone(reminder._id);
 
 			// Add to ids to be deleted
@@ -132,7 +132,7 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 					],
 					components: [deleteReminderButton],
 				}).then(msg => {
-				console.log('level=trace command="sendReminder" reminderTitle="' + reminder.reminderContent + '" id="' + receiverId + '" delivery=DM mentions="' + msg.mentions.parsedUsers + '"');
+				console.log('level=debug command="sendReminder" reminderTitle="' + reminder.reminderContent + '" id="' + receiverId + '" delivery=DM mentions="' + msg.mentions.parsedUsers + '"');
 				// setReminderDone(reminder._id);
 
 				// Add to ids to be deleted

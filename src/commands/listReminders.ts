@@ -22,7 +22,7 @@ const command : SlashCommand = {
 			promNumRequests.inc({ listReminders: 1 });
 			updateUserbase(commandUserId);
 
-			console.log('level=trace command="/listReminders" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
+			console.log('level=info command="/listReminders" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
 			// Get all reminders
 			const reminders = await getallUserRemindersPage(1, commandUserId);
 

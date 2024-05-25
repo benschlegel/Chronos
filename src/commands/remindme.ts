@@ -33,7 +33,7 @@ const command : SlashCommand = {
 		const reminder = interaction.options.get(optionTitle)?.value as string;
 		const mention = interaction.options.get(optionMention)?.value as string;
 		const commandUserId = interaction.user.id;
-		console.log('level=trace command="/remindme" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
+		console.log('level=info command="/remindme" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
 
 		updateUserbase(commandUserId);
 

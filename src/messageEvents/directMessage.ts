@@ -36,5 +36,5 @@ export async function handleDM(message: Message) {
 	// Prometheus
 	promNumRequests.inc({ remindme: 1 });
 	updateUserbase(commandUserId);
-	console.log('level=trace command="/remindme" userId=' + commandUserId + ' username="' + message.author.username + '"');
+	console.log('level=debug command="/remindme" userId=' + commandUserId + ' username="' + message.author.username + '"');
 }

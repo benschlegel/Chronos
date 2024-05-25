@@ -6,7 +6,7 @@ import { emojiCharacters } from './utils/emojiCharacters';
 import * as chrono from 'chrono-node';
 import { buttonRow1DMReminder, buttonRow2, buttonRow1 } from './components/buttons';
 import { OriginalReminderEmbed } from './components/embeds';
-import { logInfo } from './utils/logHelpers';
+import { logInfo, logTrace } from './utils/logHelpers';
 
 export const MAX_ITEMS_PER_PAGE = 4;
 
@@ -261,7 +261,7 @@ export async function stringToReminder(reminderInput: string, interaction: Messa
 	// Get date text (e.g. "in 2 hours" and remove it from original promt), then trim trailing/leading whitespace
 	const timeRemainingText = chronoResult[0].text;
 	const reminderContent = reminderInput.replace(timeRemainingText, '').trim();
-	console.log('level=trace message="Parsing reminder date." dateText="' + timeRemainingText + '"');
+	logTrace(`message="Parsing reminder date." dateText="${ timeRemainingText }"`);
 
 	const reminder: ParsedReminder = {
 		reminderContent: reminderContent,

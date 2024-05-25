@@ -33,7 +33,7 @@ const command : SlashCommand = {
 
 			// User facing indizes start at 1, substract one to get array index
 			const index = (interaction.options.get(optionIndexTitle)?.value as number) - 1;
-			console.log('level=trace command="/showReminders" param="' + index + '" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
+			console.log('level=info command="/showReminders" param="' + index + '" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
 
 			// Get all reminders
 			const reminders = await getAllUserReminders(commandUserId);

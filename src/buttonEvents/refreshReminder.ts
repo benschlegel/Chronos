@@ -6,7 +6,7 @@ import { findReminderById } from '../utils/databaseAcces';
 export async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
 	if (!interaction.message.editable) {
 		await interaction.reply({ content: '❌ Bot does not have permissions in this channel.', ephemeral: true });
-		console.log('level=trace button="refreshReminder" error="Bot does not have permissions in this channel." channel="' + interaction.channelId + '"');
+		console.log('level=debug button="refreshReminder" error="Bot does not have permissions in this channel." channel="' + interaction.channelId + '"');
 		return;
 	}
 

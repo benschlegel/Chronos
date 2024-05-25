@@ -19,6 +19,8 @@ import { commandHandler } from './handlers/command';
 import { Cron } from 'croner';
 import { deleteReminderMessage } from './buttonEvents/sentReminder/deleteReminder';
 import { handleDM } from './messageEvents/directMessage';
+import chalk from 'chalk';
+import { logBanner, logDebug, logError, logInfo, logTrace, logWarn } from './utils/logHelpers';
 
 const currSeconds = new Date().getSeconds();
 
@@ -36,10 +38,9 @@ let checkAliveInterval = 30 * 1000;
 // Uncomment this for testing purposes
 // const interval = 20 * 1000;
 // const timeout = 1000;
-console.log('level=trace msg="Node.js version: ' + process.version + '"');
-console.log('level=trace msg"Package versions: ' + stringify(process.versions) + '"');
-console.log('level=debug msg="server startup waiting" data="' + timeout + '"');
-// console.log('level=trace msg="Fastify server is up." server="' + stringify(server) + '"');
+logTrace(`msg="Node.js version: ${ process.version }"`);
+logTrace(`msg"Package versions: ${ stringify(process.versions) }"`);
+logDebug(`msg="server startup waiting" data="${ timeout }"`);
 
 // Set prometheus defaults
 // Get docs and set them via prometheus
@@ -71,12 +72,33 @@ export const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIn
 // When the client is ready, run this code (only once)
 // We use 'c' for the event parameter to keep it separate from the already defined 'client'
 client.once(Events.ClientReady, c => {
-	console.log(`level=info msg="Ready! Logged in as ${c.user.tag}"`);
-	console.log('level=info type=config msg="sendreminder interval" data="' + reminderInterval + 'ms"');
-	console.log('level=info type=config msg="delete interval" data="' + deleteInterval + 'ms"');
-	console.log('level=info type=config msg="check alive and restart interval" data="' + checkAliveInterval + 'ms"');
-	console.log('level=info type=config msg="ping interval" data="' + pingInterval + 'ms"');
+	logInfo(`msg="Ready! Logged in as ${chalk.bgYellow(c.user.tag)}"`);
+	if (process.env.DEV) {
+		logBanner(`
+	   ______   __  __   ____     ____     _   __   ____     _____             ____     ______   _    __
+	  / ____/  / / / /  / __ \\   / __ \\   / | / /  / __ \\   / ___/            / __ \\   / ____/  | |  / /
+	 / /      / /_/ /  / /_/ /  / / / /  /  |/ /  / / / /   \\__ \\   ______   / / / /  / __/     | | / /
+	/ /___   / __  /  / _, _/  / /_/ /  / /|  /  / /_/ /   ___/ /  /_____/  / /_/ /  / /___     | |/ /
+	\\____/  /_/ /_/  /_/ |_|   \\____/  /_/ |_/   \\____/   /____/           /_____/  /_____/     |___/
 
+
+		`);
+	} else {
+		logBanner(`
+		 ______   __  __   ____     ____     _   __   ____     _____
+		/ ____/  / / / /  / __ \\   / __ \\   / | / /  / __ \\   / ___/
+	 / /      / /_/ /  / /_/ /  / / / /  /  |/ /  / / / /   \\__ \\
+	/ /___   / __  /  / _, _/  / /_/ /  / /|  /  / /_/ /   ___/ /
+	\\____/  /_/ /_/  /_/ |_|   \\____/  /_/ |_/   \\____/   /____/
+
+		`);
+	}
+	logInfo(`type=config msg="sendreminder interval" data="${ reminderInterval }ms"`);
+	logInfo(`type=config msg="delete interval" data="${ deleteInterval }ms"`);
+	logInfo(`type=config msg="check alive and restart interval" data="${ checkAliveInterval }ms"`);
+	logInfo(`type=config msg="ping interval" data="${ pingInterval }ms"`);
+
+	// TODO: move to constructor (https://github.com/discord/discord-api-docs/issues/834)
 	client.user?.setActivity('/remindme');
 });
 
@@ -126,7 +148,7 @@ client.on('interactionCreate', async interaction => {
 	try {
 		await command.execute(interaction as any);
 	} catch (error) {
-		console.log('level=error msg="There was an error while executing this command!" command="' + command.command?.name + '" error="' + JSON.stringify(error).replaceAll('"', '\'') + '"');
+		logError(`msg="There was an error while executing this command!" command="${ command.command?.name }" error="${ JSON.stringify(error).replaceAll('"', '\'') }"`);
 		await interaction.reply({ content: 'There was an error while executing this command!', ephemeral: true });
 	}
 });
@@ -134,42 +156,42 @@ client.on('interactionCreate', async interaction => {
 // Handle direct messages (without commands)
 client.on('messageCreate', async message => {
 	if (message.author.bot) return;
-	console.log('level=trace msg="Direct message received." id="' + message.author.id + '"');
+	logTrace(`msg="Direct message received." id="${ message.author.id }"`);
 	await handleDM(message);
 });
 
 // TODO: move to separate function
 // Log in to Discord with your client's token
 client.login(process.env.TOKEN).catch(err => {
-	console.log('level=error msg="could not log in!" error="' + stringify(err) + '"');
+	logError(`msg="could not log in!" error="${ stringify(err) }"`);
 });
 
 client.on('debug', (message) => {
-	console.log('level=trace type=clientDebug msg="' + stringify(message) + '"');
+	logTrace(`type=clientDebug msg="${ stringify(message) }"`);
 });
 
 client.on('error', (message) => {
-	console.log('level=error type=clientError msg="' + stringify(message) + '"');
+	logError(`type=clientError msg="${ stringify(message) }"`);
 });
 
 client.on('shardError', (message) => {
-	console.log('level=error type=shardError msg="' + stringify(message) + '"');
+	logError(`type=shardError msg="${ stringify(message) }"`);
 });
 
 client.on('invalidated', () => {
-	console.log('level=error type=invalidated');
+	logError('type=invalidated');
 });
 
 client.on('shardDisconnect', (message) => {
-	console.log('level=error type=shardDisconnect msg="' + stringify(message) + '"');
+	logError(`type=shardDisconnect msg="${ stringify(message) }"`);
 });
 
 client.rest.on('restDebug', (message: any) => {
-	console.log('level=trace type=restDebug msg="' + stringify(message) + '"');
+	logTrace(`type=restDebug msg="${ stringify(message) }"`);
 });
 
 client.rest.on('rateLimited', (message: any) => {
-	console.log('level=warn msg="rate limited!" data="' + stringify(message) + '"');
+	logWarn(`msg="rate limited!" data="${ stringify(message) }"`);
 });
 
 // TODO: can probably be removed now
