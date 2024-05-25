@@ -1,5 +1,5 @@
 <h1 align="center">Chronos</h1>
-<h2 align="center">A simple bot that helps you make a decision by picking one of the options you provide.</h2>
+<h2 align="center">A discord bot that handles reminders using natural language parsing.</h2>
 <br>
 <p align="center">
   <img src="images/logo.png" width=750 />
@@ -31,7 +31,7 @@ Next, install the dependencies using
 bun install
 ```
 
-To start the project, you can now run
+To start the project in dev mode, you can now run
 
 ```bash
 bun start
@@ -40,6 +40,12 @@ bun start
 If this throws a `permission denied` error for you, check the [Common issues](#common-issues) section.
 
 You should now see the bot come online and start logging to the console:
+
+To start the bot using the production environment, you can run
+
+```bash
+bun run bot
+```
 
 ### Environment
 
@@ -79,4 +85,4 @@ sudo apt-get install libcap2-bin
 sudo setcap cap_net_bind_service=+ep `readlink -f \`which bun\``
 ```
 
-Afterwards, running `bun start` should work.
+Afterwards, running `bun start` should work. More infos on this issue can be found [here](https://stackoverflow.com/questions/60372618/nodejs-listen-eacces-permission-denied-0-0-0-080).
