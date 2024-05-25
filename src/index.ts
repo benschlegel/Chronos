@@ -20,14 +20,13 @@ import { Cron } from 'croner';
 import { deleteReminderMessage } from './buttonEvents/sentReminder/deleteReminder';
 import { handleDM } from './messageEvents/directMessage';
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const process = require('process');
-// Deletes all polls that are finished once per hour
-// Start setInterval on full minutes (so reminders are accurate)
 const currSeconds = new Date().getSeconds();
 
+// Deletes all polls that are finished once per hour
+// Start setInterval on full minutes (so reminders are accurate)
 // 60 - currSeconds to get seconds until full minute
 // multiply by 1000 to get ms and add 80ms to make filtering db easier
+// TODO: add helpers (minutes(10), seconds(30), etc)
 const timeout = ((60 - currSeconds) * 1000) + 80;
 const reminderInterval = 60 * 1000;
 const deleteInterval = 60 * 10 * 1000;
@@ -44,6 +43,7 @@ console.log('level=debug msg="server startup waiting" data="' + timeout + '"');
 
 // Set prometheus defaults
 // Get docs and set them via prometheus
+// TODO: handle in init function
 getGlobalActiveDocuments().then((count) => {
 	activeReminderAmountGauge.set(count);
 });
@@ -88,6 +88,7 @@ commandHandler(client);
 
 client.on('interactionCreate', async interaction => {
 	// Handle button events
+	// TODO: switch case or something
 	if (interaction.isButton()) {
 		if (interaction.customId === 'add-remindee' as ButtonCustomID) {
 			await addRemindee(interaction);
@@ -137,13 +138,11 @@ client.on('messageCreate', async message => {
 	await handleDM(message);
 });
 
+// TODO: move to separate function
 // Log in to Discord with your client's token
-const start = performance.now();
-client.login(process.env['TOKEN']).catch(err => {
+client.login(process.env.TOKEN).catch(err => {
 	console.log('level=error msg="could not log in!" error="' + stringify(err) + '"');
 });
-const end = performance.now();
-console.log('level=info msg="login in took" data=' + (end - start) + 'ms');
 
 client.on('debug', (message) => {
 	console.log('level=trace type=clientDebug msg="' + stringify(message) + '"');
@@ -173,7 +172,7 @@ client.rest.on('rateLimited', (message: any) => {
 	console.log('level=warn msg="rate limited!" data="' + stringify(message) + '"');
 });
 
-
+// TODO: can probably be removed now
 // Maybe move this to /intervalFunctions, see if exporting client works (+ find way to change checkAliveInterval)
 function checkAliveAndRestart() {
 	console.log('level=trace msg="last alive at" data="' + client.readyAt?.toLocaleString() + '"');
@@ -195,7 +194,7 @@ function checkAliveAndRestart() {
 		client.destroy();
 		console.log('level=info msg="destroyed client (shard0)."');
 		// Attempt to restart client
-		client.login(process.env['TOKEN']).catch((err) => {
+		client.login(process.env.TOKEN).catch((err) => {
 			console.log('level=error msg="failed to reconnect!" error="' + stringify(err) + '"');
 		}).then(() => {
 			console.log('level=info msg="successfully reconnected! (shard0)"');
@@ -227,3 +226,4 @@ function checkAliveAndRestart() {
 		checkAliveInterval = 30 * 1000;
 	});
 }
+

@@ -53,3 +53,12 @@ export type ButtonCustomID = 'add-remindee' | 'edit-reminder' | 'cancel-reminder
 
 export type ModalCustomID = 'text-option-modal'
 
+// Define types/keys for process.env
+declare module 'bun' {
+	interface Env {
+		TOKEN: string;
+		CLIENT_ID: string;
+		MONGO_URI: string;
+		DEV?: string;
+	}
+}
