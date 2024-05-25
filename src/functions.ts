@@ -6,6 +6,7 @@ import { emojiCharacters } from './utils/emojiCharacters';
 import * as chrono from 'chrono-node';
 import { buttonRow1DMReminder, buttonRow2, buttonRow1 } from './components/buttons';
 import { OriginalReminderEmbed } from './components/embeds';
+import { logInfo } from './utils/logHelpers';
 
 export const MAX_ITEMS_PER_PAGE = 4;
 
@@ -328,6 +329,6 @@ export async function createReminderFromMessage(message: Message, reminder: Pars
 		newReminder.sendInOriginalChannel = true;
 	}
 
-	console.log('level=info msg="creating new reminder" data="' + JSON.stringify(newReminder).replaceAll('"', '\'') + '" user="' + userId + '"');
+	logInfo(`msg="creating new reminder" data="${JSON.stringify(newReminder).replaceAll('"', '\'')}" user="${userId}`);
 	createReminder(newReminder);
 }
