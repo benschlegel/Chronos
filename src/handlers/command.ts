@@ -6,7 +6,6 @@ import * as listReminders from '../commands/listReminders';
 import * as remindme from '../commands/remindme';
 import * as showReminder from '../commands/showReminder';
 import { logError, logInfo } from '../utils/logHelpers';
-const process = require('process');
 
 export function commandHandler(client: Client) {
 
@@ -20,7 +19,7 @@ export function commandHandler(client: Client) {
 		client.slashCommands.set(command.command.name, command);
 	}
 
-	const rest = new REST({ version: '10' }).setToken(process.env['TOKEN']);
+	const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
 
 	// deploy commands
 	(async () => {
@@ -29,7 +28,7 @@ export function commandHandler(client: Client) {
 
 			// The put method is used to fully refresh all commands in the guild with the current set
 			const data: any = await rest.put(
-				Routes.applicationCommands(process.env['CLIENT_ID']),
+				Routes.applicationCommands(process.env.CLIENT_ID),
 				{ body: slashCommands.map(command => command.toJSON()) },
 			);
 

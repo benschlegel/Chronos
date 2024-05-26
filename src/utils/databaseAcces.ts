@@ -4,15 +4,12 @@ import { CreateReminder, DummyCreateReminder, Userbase } from './DBTypes';
 
 const REMINDER_TEST_CONTENT = 'TEST_DELETE';
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const process = require('process');
-
 let useDevDatabase = false;
-if (process.env['DEV'] && process.env['DEV'] === 'true') {
+if (process.env.DEV && process.env.DEV === 'true') {
 	useDevDatabase = true;
 }
 
-const uri = process.env['MONGO_URI'];
+const uri = process.env.MONGO_URI;
 const dbName = !useDevDatabase ? 'Chronos' : 'Chronos-Dev';
 const collectionName = 'reminders';
 const collectionNameMetrics = 'metrics';
