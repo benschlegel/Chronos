@@ -1,8 +1,11 @@
 import { Message } from 'discord.js';
 import { promNumRequests } from '../monitoring/prometheus';
 import { createReminderFromMessage, getReminderHeaderText, interactionToRemindmeButtons, stringToReminder, stringToReminderEmbed, stringify, updateUserbase } from '../functions';
+import { logTrace } from '../utils/logHelpers';
 
 export async function handleDM(message: Message) {
+	logTrace(`msg="Direct message received." id="${ message.author.id }"`);
+
 	// Get content from message
 	const reminder = message.content;
 	const commandUserId = message.author.id;
