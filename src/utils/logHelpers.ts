@@ -60,7 +60,7 @@ export function logDebug(message: string) {
  * @returns formatted string (used for testing)
  */
 export function logError(message: string) {
-	const logMessage = `level="error" ${message}`;
+	const logMessage = `${chalk.bgRed('level="error"')} ${message}`;
 	console.log(logMessage);
 	return logMessage;
 }
