@@ -33,7 +33,7 @@ const timeout = ((60 - currSeconds) * 1000) + 80;
 const reminderInterval = 60 * 1000;
 const deleteInterval = 60 * 10 * 1000;
 const pingInterval = 5 * 1000;
-let checkAliveInterval = 30 * 1000;
+const checkAliveInterval = 30 * 1000;
 
 // Uncomment this for testing purposes
 // const interval = 20 * 1000;
@@ -62,7 +62,7 @@ Cron('1 * * * * *', { timezone: 'Europe/Vienna' }, sendReminders);
 
 // Other intervals
 setInterval(deleteReminders, deleteInterval);
-setInterval(checkAliveAndRestart, checkAliveInterval);
+setInterval(checkUptime, checkAliveInterval);
 setInterval(checkPing, pingInterval);
 
 // Create a new client instance
@@ -191,11 +191,8 @@ client.rest.on('rateLimited', (message: any) => {
 	logWarn(`msg="rate limited!" data="${ stringify(message) }"`);
 });
 
-// TODO: can probably be removed now
-// Maybe move this to /intervalFunctions, see if exporting client works (+ find way to change checkAliveInterval)
-function checkAliveAndRestart() {
+function checkUptime() {
 	console.log('level=trace msg="last alive at" data="' + client.readyAt?.toLocaleString() + '"');
-
 	// Set uptime
 	if (client.uptime) {
 		uptimeGauge.set(client.uptime);
@@ -203,46 +200,5 @@ function checkAliveAndRestart() {
 		// If no uptime found, set to 0
 		uptimeGauge.set(0);
 	}
-	const shard0 = client.ws.shards.get(0);
-	if (shard0) {
-		const lastPingDate = new Date(shard0.lastPingTimestamp);
-		console.log('level=trace msg="last ping date" data="' + lastPingDate.toLocaleString() + '"');
-	} else {
-		console.log('level=error msg="could not get shard 0.');
-
-		client.destroy();
-		console.log('level=info msg="destroyed client (shard0)."');
-		// Attempt to restart client
-		client.login(process.env.TOKEN).catch((err) => {
-			console.log('level=error msg="failed to reconnect!" error="' + stringify(err) + '"');
-		}).then(() => {
-			console.log('level=info msg="successfully reconnected! (shard0)"');
-		});
-	}
-	// fetching a random guild to see if the bot is still connected, if this results in an error => bot is dead 🕯️
-	client.fetchGuildPreview('1058787785030500492').catch((error) => {
-		// Set interval to keep checking every 5 seconds
-		checkAliveInterval = 5000;
-
-		// Logging
-		console.log('level=error msg="bot disconnected!" error="' + stringify(error) + '"');
-
-		// client.destroy();
-		// console.log('level=info msg="destroyed client."');
-		// console.log('level=info msg="attempting to reconnect..."');
-		console.log('level=info msg="stopping process..."');
-		process.exit(1);
-		// Attempt new login, log depending on success
-		// client.login(process.env['TOKEN']).catch((err) => {
-		// 	console.log('level=error msg="failed to reconnect!" error="' + stringify(err) + '"');
-		// }).then(() => {
-		// 	console.log('level=info msg="successfully reconnected!"');
-		// });
-	}).then(() => {
-		// Logging
-		console.log('level=debug msg="still alive!" localTime="' + new Date().toLocaleString() + '"');
-		// If bot is alive, reset check time back to 30 seconds
-		checkAliveInterval = 30 * 1000;
-	});
 }
 
