@@ -18,7 +18,8 @@ export function logInfo(message: string) {
 		false && (logMessage = logMessage.replace(msgRegex, `msg="${chalk.blue('$1')}"`));
 	}
 
-	console.log(`${chalk.bgGreen('level=info')} ${logMessage}`);
+	// Log formatted message to console
+	console.log(`${chalk.bgGreen('level="info"')} ${logMessage}`);
 }
 
 /**
@@ -26,7 +27,7 @@ export function logInfo(message: string) {
  * @param message message to log
  */
 export function logTrace(message: string) {
-	console.log(chalk.gray(`level=trace ${message}`));
+	console.log(chalk.gray(`level="trace" ${message}`));
 }
 
 /**
@@ -34,7 +35,14 @@ export function logTrace(message: string) {
  * @param message message to log
  */
 export function logDebug(message: string) {
-	console.log(`level=debug ${message}`);
+	let logMessage = message;
+
+	// Highlight any value in first pass (e.g. key="value", highlight 'value' using chalk)
+	const valueRegex = /([a-zA-Z]+)="(.[^"]+)"/g;
+	logMessage = message.replace(valueRegex, `$1="${chalk.yellow('$2')}"`);
+
+	// Log formatted message to console
+	console.log(`${chalk.bgYellow('level="debug"')} ${logMessage}`);
 }
 
 /**
@@ -42,7 +50,7 @@ export function logDebug(message: string) {
  * @param message message to log
  */
 export function logError(message: string) {
-	console.log(`level=error ${message}`);
+	console.log(`level="error" ${message}`);
 }
 
 /**
@@ -50,7 +58,7 @@ export function logError(message: string) {
  * @param message message to log
  */
 export function logWarn(message: string) {
-	console.log(`level=warn ${message}`);
+	console.log(`level="warn" ${message}`);
 }
 
 /**
