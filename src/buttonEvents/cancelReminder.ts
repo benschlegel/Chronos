@@ -1,7 +1,7 @@
 import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
 import { activeReminderAmountGauge } from '../monitoring/prometheus';
 import { OriginalReminderEmbed } from '../components/embeds';
-import { formatDate } from '../functions';
+import { formatDate } from '../utils/functions';
 import { isUserReminderOwner, isUserReminderParticipant, removeUserFromReminder, setRemindersDone, findReminderById } from '../utils/databaseAcces';
 import { logError } from '../utils/logHelpers';
 

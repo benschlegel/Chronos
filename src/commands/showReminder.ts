@@ -3,7 +3,7 @@ import { getAllUserReminders } from '../utils/databaseAcces';
 import { buttonRow1, buttonRow1DMShow, buttonRow2 } from '../components/buttons';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { componentParamType, SlashCommand } from '../types';
-import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify, updateUserbase } from '../functions';
+import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify, updateUserbase } from '../utils/functions';
 import { promNumRequests } from '../monitoring/prometheus';
 import { logError, logInfo } from '../utils/logHelpers';
 

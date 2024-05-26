@@ -1,4 +1,4 @@
-import { minutesToMs, secondsToMs } from '../functions';
+import { minutesToMs, secondsToMs } from '../utils/functions';
 import { logInfo } from '../utils/logHelpers';
 import { checkPing } from './checkPing';
 import { checkUptime } from './checkUptime';

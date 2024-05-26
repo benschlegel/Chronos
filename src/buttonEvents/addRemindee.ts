@@ -1,5 +1,5 @@
 import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
-import { updateUserbase } from '../functions';
+import { updateUserbase } from '../utils/functions';
 import { addReceiverToReminder } from '../utils/databaseAcces';
 
 export async function addRemindee(interaction: ButtonInteraction<CacheType>) {

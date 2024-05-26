@@ -1,6 +1,6 @@
 import { Message } from 'discord.js';
 import { promNumRequests } from '../monitoring/prometheus';
-import { createReminderFromMessage, getReminderHeaderText, interactionToRemindmeButtons, stringToReminder, stringToReminderEmbed, stringify, updateUserbase } from '../functions';
+import { createReminderFromMessage, getReminderHeaderText, interactionToRemindmeButtons, stringToReminder, stringToReminderEmbed, stringify, updateUserbase } from '../utils/functions';
 import { logDebug, logError, logInfo, logTrace } from '../utils/logHelpers';
 import chalk from 'chalk';
 

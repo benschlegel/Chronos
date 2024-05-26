@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { SlashCommand } from '../types';
-import { createReminderFromMessage, getReminderHeaderText, interactionToRemindmeButtons, stringify, stringToReminder, stringToReminderEmbed, updateUserbase } from '../functions';
+import { createReminderFromMessage, getReminderHeaderText, interactionToRemindmeButtons, stringify, stringToReminder, stringToReminderEmbed, updateUserbase } from '../utils/functions';
 import { promNumRequests } from '../monitoring/prometheus';
 import { logError, logInfo } from '../utils/logHelpers';
 import chalk from 'chalk';

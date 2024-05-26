@@ -2,7 +2,7 @@ import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
 import { componentParamType } from '../../types';
 import { listButtonRow2, listButtonRow2DisableNext } from '../../components/buttons';
 import { OriginalReminderEmbed } from '../../components/embeds';
-import { remindersToEmbedFields, getReminderListFooterText, stringify } from '../../functions';
+import { remindersToEmbedFields, getReminderListFooterText, stringify } from '../../utils/functions';
 import { allUserRemindersMax, getallUserRemindersPage } from '../../utils/databaseAcces';
 import { logError } from '../../utils/logHelpers';
 

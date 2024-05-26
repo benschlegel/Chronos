@@ -1,6 +1,6 @@
 import { Client, Collection, Events, GatewayIntentBits, Partials } from 'discord.js';
 import { SlashCommand } from './types';
-import { stringify } from './functions';
+import { stringify } from './utils/functions';
 import { sendReminders } from './intervalFunctions/sendReminders';
 import { commandHandler } from './handlers/command';
 import { Cron } from 'croner';

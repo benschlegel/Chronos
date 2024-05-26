@@ -1,5 +1,5 @@
 import { logError } from '../utils/logHelpers';
-import { stringify } from '../functions';
+import { stringify } from '../utils/functions';
 import * as client from 'prom-client';
 
 const collectDefaultMetrics = client.collectDefaultMetrics;

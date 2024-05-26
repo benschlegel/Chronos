@@ -1,6 +1,6 @@
 import { CacheType, Client, Interaction, InteractionType } from 'discord.js';
 import { logTrace, logError, logWarn, logBanner, logInfo } from './logHelpers';
-import { stringify } from '../functions';
+import { stringify } from './functions';
 import chalk from 'chalk';
 import { ButtonCustomID, ModalCustomID } from '../types';
 import { addRemindee } from '../buttonEvents/addRemindee';

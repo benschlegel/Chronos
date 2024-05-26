@@ -1,5 +1,5 @@
 import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
-import { getReminderHeaderText } from '../functions';
+import { getReminderHeaderText } from '../utils/functions';
 import { isUserReminderOwner, findAndToggleDelivery } from '../utils/databaseAcces';
 import { logError } from '../utils/logHelpers';
 

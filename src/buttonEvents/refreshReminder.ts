@@ -1,6 +1,6 @@
 import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
 import { OriginalReminderEmbed } from '../components/embeds';
-import { formattedDateTimeDifference, formatDate } from '../functions';
+import { formattedDateTimeDifference, formatDate } from '../utils/functions';
 import { findReminderById } from '../utils/databaseAcces';
 import { logDebug, logError } from '../utils/logHelpers';
 

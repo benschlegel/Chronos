@@ -1,7 +1,7 @@
 import { EmbedBuilder, TextBasedChannel, TextChannel } from 'discord.js';
 import { client } from '../index';
 import { OriginalReminderEmbed } from '../components/embeds';
-import { stringify, formatDate } from '../functions';
+import { stringify, formatDate } from '../utils/functions';
 import { deleteReminders, findDueReminders } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
 import { sentReminderAmountGauge, reminderTimeGauge, activeReminderAmountGauge } from '../monitoring/prometheus';

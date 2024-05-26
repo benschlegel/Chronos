@@ -2,7 +2,7 @@ import { ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder } from '
 import { allUserRemindersMax, getallUserRemindersPage } from '../utils/databaseAcces';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { componentParamType, SlashCommand } from '../types';
-import { getReminderListFooterText, remindersToEmbedFields, stringify, updateUserbase } from '../functions';
+import { getReminderListFooterText, remindersToEmbedFields, stringify, updateUserbase } from '../utils/functions';
 import { listButtonRow2DisablePrev, listButtonRow2DisablePrevNext } from '../components/buttons';
 import { promNumRequests } from '../monitoring/prometheus';
 import { logError, logInfo } from '../utils/logHelpers';

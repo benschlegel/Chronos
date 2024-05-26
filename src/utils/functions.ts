@@ -1,12 +1,12 @@
 import { APIEmbedField, CacheType, ChatInputCommandInteraction, EmbedBuilder, GuildMember, InteractionReplyOptions, Message, PermissionFlagsBits, PermissionResolvable, TextChannel } from 'discord.js';
-import { activeReminderAmountGauge, userbaseGauge, userbaseTimeGauge } from './monitoring/prometheus';
-import { addToUserbase, createReminder } from './utils/databaseAcces';
-import { CreateReminder, TempReminder as ParsedReminder } from './utils/DBTypes';
-import { emojiCharacters } from './utils/emojiCharacters';
+import { activeReminderAmountGauge, userbaseGauge, userbaseTimeGauge } from '../monitoring/prometheus';
+import { addToUserbase, createReminder } from './databaseAcces';
+import { CreateReminder, TempReminder as ParsedReminder } from './DBTypes';
+import { emojiCharacters } from './emojiCharacters';
 import * as chrono from 'chrono-node';
-import { buttonRow1DMReminder, buttonRow2, buttonRow1 } from './components/buttons';
-import { OriginalReminderEmbed } from './components/embeds';
-import { logDebug, logTrace } from './utils/logHelpers';
+import { buttonRow1DMReminder, buttonRow2, buttonRow1 } from '../components/buttons';
+import { OriginalReminderEmbed } from '../components/embeds';
+import { logDebug, logTrace } from './logHelpers';
 
 export const MAX_ITEMS_PER_PAGE = 4;
 

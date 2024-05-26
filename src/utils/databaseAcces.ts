@@ -1,5 +1,5 @@
 import { MongoClient, WithId } from 'mongodb';
-import { MAX_ITEMS_PER_PAGE } from '../functions';
+import { MAX_ITEMS_PER_PAGE } from './functions';
 import { CreateReminder, DummyCreateReminder, Userbase } from './DBTypes';
 
 const REMINDER_TEST_CONTENT = 'TEST_DELETE';

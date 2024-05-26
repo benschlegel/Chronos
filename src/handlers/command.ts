@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
 import { Client, Routes, SlashCommandBuilder } from 'discord.js';
 import { REST } from '@discordjs/rest';
-import { stringify } from '../functions';
+import { stringify } from '../utils/functions';
 import * as listReminders from '../commands/listReminders';
 import * as remindme from '../commands/remindme';
 import * as showReminder from '../commands/showReminder';
