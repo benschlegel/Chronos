@@ -6,10 +6,18 @@ import chalk from 'chalk';
  */
 export function logInfo(message: string) {
 	let logMessage = message;
+
+	// Highlight any value in first pass (e.g. key="value", highlight 'value' using chalk)
+	const valueRegex = /([a-zA-Z]+)="(.[^"]+)"/g;
+	logMessage = message.replace(valueRegex, `$1="${chalk.green('$2')}"`);
+
+	// Highlight special keys
 	if (message.includes('msg=')) {
+		// TODO: figure out why this doesn't override
 		const msgRegex = /msg="(.[^"]+)"/;
-		logMessage = message.replace(msgRegex, `msg="${chalk.blue('$1')}"`);
+		false && (logMessage = logMessage.replace(msgRegex, `msg="${chalk.blue('$1')}"`));
 	}
+
 	console.log(`${chalk.bgGreen('level=info')} ${logMessage}`);
 }
 
