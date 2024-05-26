@@ -2,6 +2,7 @@ import { Message } from 'discord.js';
 import { promNumRequests } from '../monitoring/prometheus';
 import { createReminderFromMessage, getReminderHeaderText, interactionToRemindmeButtons, stringToReminder, stringToReminderEmbed, stringify, updateUserbase } from '../functions';
 import { logDebug, logError, logInfo, logTrace } from '../utils/logHelpers';
+import chalk from 'chalk';
 
 export async function handleDM(message: Message) {
 	logTrace(`msg="Direct message received." id="${ message.author.id }"`);
@@ -39,5 +40,5 @@ export async function handleDM(message: Message) {
 	// Prometheus
 	promNumRequests.inc({ remindme: 1 });
 	updateUserbase(commandUserId);
-	logInfo(`command="/remindme" userId="${ commandUserId }"`);
+	logInfo(`${chalk.bgBlue('command')}="${chalk.blue('/remindme')}" userId="${ commandUserId }"`);
 }

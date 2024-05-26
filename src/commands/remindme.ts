@@ -3,6 +3,7 @@ import { SlashCommand } from '../types';
 import { createReminderFromMessage, getReminderHeaderText, interactionToRemindmeButtons, stringify, stringToReminder, stringToReminderEmbed, updateUserbase } from '../functions';
 import { promNumRequests } from '../monitoring/prometheus';
 import { logError, logInfo } from '../utils/logHelpers';
+import chalk from 'chalk';
 
 
 // Name of options
@@ -34,7 +35,7 @@ const command : SlashCommand = {
 		const reminder = interaction.options.get(optionTitle)?.value as string;
 		const mention = interaction.options.get(optionMention)?.value as string;
 		const commandUserId = interaction.user.id;
-		logInfo(`command="/remindme" userId=${ commandUserId }`);
+		logInfo(`${chalk.bgBlue('command')}="${chalk.blue('/remindme')}" userId="${ commandUserId }"`);
 
 		updateUserbase(commandUserId);
 

@@ -329,6 +329,6 @@ export async function createReminderFromMessage(message: Message, reminder: Pars
 		newReminder.sendInOriginalChannel = true;
 	}
 
-	logInfo(`msg="creating new reminder" data="${JSON.stringify(newReminder).replaceAll('"', '\'')}" user="${userId}`);
+	logInfo(`msg="creating new reminder" data="${JSON.stringify(newReminder).replaceAll('"', '\'')}" user="${userId}"`);
 	createReminder(newReminder);
 }
