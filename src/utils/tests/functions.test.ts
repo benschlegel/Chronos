@@ -1,6 +1,7 @@
 import { describe, test, expect } from 'bun:test';
 import { formatDate, hoursToMs, minutesToMs, msToMHDMY, secondsToMs } from '../functions';
 
+// TODO: use test.each
 describe('time converstion', () => {
 	describe('seconds-hours to ms', () => {
 		test('seconds(3.5) to be 3500', () => {
