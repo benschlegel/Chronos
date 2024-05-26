@@ -5,6 +5,7 @@ import { componentParamType, SlashCommand } from '../types';
 import { formatDate, getEmojiFromIndex, getReminderListFooterText, remindersToEmbedFields, stringify, updateUserbase } from '../functions';
 import { listButtonRow2, listButtonRow2DisableNext, listButtonRow2DisablePrev, listButtonRow2DisablePrevNext } from '../components/buttons';
 import { promNumRequests } from '../monitoring/prometheus';
+import { logInfo } from '../utils/logHelpers';
 
 
 // Name of options
@@ -22,7 +23,7 @@ const command : SlashCommand = {
 			promNumRequests.inc({ listReminders: 1 });
 			updateUserbase(commandUserId);
 
-			console.log('level=info command="/listReminders" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
+			logInfo(`command="/listReminders" userId=${ commandUserId }`);
 			// Get all reminders
 			const reminders = await getallUserRemindersPage(1, commandUserId);
 

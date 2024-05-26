@@ -1,7 +1,7 @@
 import { Message } from 'discord.js';
 import { promNumRequests } from '../monitoring/prometheus';
 import { createReminderFromMessage, getReminderHeaderText, interactionToRemindmeButtons, stringToReminder, stringToReminderEmbed, stringify, updateUserbase } from '../functions';
-import { logTrace } from '../utils/logHelpers';
+import { logDebug, logError, logInfo, logTrace } from '../utils/logHelpers';
 
 export async function handleDM(message: Message) {
 	logTrace(`msg="Direct message received." id="${ message.author.id }"`);
@@ -26,7 +26,7 @@ export async function handleDM(message: Message) {
 		components: components,
 		allowedMentions: { parse: [] },
 	}).catch((err) => {
-		console.log('level=error msg="couldn\'t send command reply." state="remindme" dmBased="true" error="' + stringify(err) + '"');
+		logError(`msg="couldn't send command reply." state="remindme" dmBased="true" error="${ stringify(err) }"`);
 	}).then(msg => {
 		if (!msg) {
 			return;
@@ -39,5 +39,5 @@ export async function handleDM(message: Message) {
 	// Prometheus
 	promNumRequests.inc({ remindme: 1 });
 	updateUserbase(commandUserId);
-	console.log('level=debug command="/remindme" userId=' + commandUserId + ' username="' + message.author.username + '"');
+	logInfo(`command="/remindme" userId="${ commandUserId }"`);
 }

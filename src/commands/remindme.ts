@@ -2,6 +2,7 @@ import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { SlashCommand } from '../types';
 import { createReminderFromMessage, getReminderHeaderText, interactionToRemindmeButtons, stringify, stringToReminder, stringToReminderEmbed, updateUserbase } from '../functions';
 import { promNumRequests } from '../monitoring/prometheus';
+import { logError, logInfo } from '../utils/logHelpers';
 
 
 // Name of options
@@ -33,7 +34,7 @@ const command : SlashCommand = {
 		const reminder = interaction.options.get(optionTitle)?.value as string;
 		const mention = interaction.options.get(optionMention)?.value as string;
 		const commandUserId = interaction.user.id;
-		console.log('level=info command="/remindme" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
+		logInfo(`command="/remindme" userId=${ commandUserId }`);
 
 		updateUserbase(commandUserId);
 
@@ -54,7 +55,7 @@ const command : SlashCommand = {
 			fetchReply: true,
 			allowedMentions: { parse: [] },
 		}).catch((err) => {
-			console.log('level=error msg="couldn\'t send command reply." state="remindme" dmBased="' + interaction.channel?.isDMBased() + '" error="' + stringify(err) + '"');
+			logError(`msg="couldn't send command reply." state="remindme" dmBased="${ interaction.channel?.isDMBased() }" error="${ stringify(err) }"`);
 		}).then(message => {
 			if (!message) {
 				return;

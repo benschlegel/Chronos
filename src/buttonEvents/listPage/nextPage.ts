@@ -4,6 +4,7 @@ import { listButtonRow2, listButtonRow2DisableNext } from '../../components/butt
 import { OriginalReminderEmbed } from '../../components/embeds';
 import { remindersToEmbedFields, getReminderListFooterText, stringify } from '../../functions';
 import { allUserRemindersMax, getallUserRemindersPage } from '../../utils/databaseAcces';
+import { logError } from '../../utils/logHelpers';
 
 export async function nextPage(interaction: ButtonInteraction<CacheType>) {
 	// TODO: refresh list before next
@@ -70,7 +71,7 @@ export async function nextPage(interaction: ButtonInteraction<CacheType>) {
 		],
 		components: components,
 	}).catch(err => {
-		console.log('level=error button="nextPage" username="' + interaction.user.username + '" error="' + stringify(err) + '"');
+		logError(`button="nextPage" id="${ interaction.user.id }" error="${ stringify(err) }"`);
 	});
 
 	interaction.deferUpdate();

@@ -1,5 +1,5 @@
 // Require the necessary discord.js classes
-import { Client, Collection, Events, GatewayIntentBits, IntentsBitField, Partials } from 'discord.js';
+import { Client, Collection, Events, GatewayIntentBits, Partials } from 'discord.js';
 import { SlashCommand } from './types';
 import { stringify } from './functions';
 import { deleteReminders } from './intervalFunctions/deleteReminders';
@@ -57,17 +57,16 @@ setInterval(checkUptime, checkAliveInterval);
 setInterval(checkPing, pingInterval);
 
 // Create a new client instance
-// TODO: remove duplicate intents (IntentBitField.Flags = GatewayIntentBits)
-export const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.DirectMessages, GatewayIntentBits.DirectMessageReactions, IntentsBitField.Flags.DirectMessages, IntentsBitField.Flags.DirectMessageReactions], partials: [Partials.Channel], presence: { activities: [{ name: '/remindme' }] } });
+export const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.DirectMessages, GatewayIntentBits.DirectMessageReactions], partials: [Partials.Channel], presence: { activities: [{ name: '/remindme' }] } });
 
 // When the client is ready, run this code (only once)
 // We use 'c' for the event parameter to keep it separate from the already defined 'client'
 client.once(Events.ClientReady, c => {
 	handleBotReady(c);
-	logInfo(`type=config msg="sendreminder interval" data="${ reminderInterval }ms"`);
-	logInfo(`type=config msg="delete interval" data="${ deleteInterval }ms"`);
-	logInfo(`type=config msg="check alive and restart interval" data="${ checkAliveInterval }ms"`);
-	logInfo(`type=config msg="ping interval" data="${ pingInterval }ms"`);
+	logInfo(`type="config" msg="sendreminder interval" data="${ reminderInterval }ms"`);
+	logInfo(`type="config" msg="delete interval" data="${ deleteInterval }ms"`);
+	logInfo(`type="config" msg="check alive and restart interval" data="${ checkAliveInterval }ms"`);
+	logInfo(`type="config" msg="ping interval" data="${ pingInterval }ms"`);
 });
 
 // load commands

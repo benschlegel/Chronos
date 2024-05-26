@@ -5,7 +5,12 @@ import chalk from 'chalk';
  * @param message message to log
  */
 export function logInfo(message: string) {
-	console.log(`level=info ${message}`);
+	let logMessage = message;
+	if (message.includes('msg=')) {
+		const msgRegex = /msg="(.[^"]+)"/;
+		logMessage = message.replace(msgRegex, `msg="${chalk.blue('$1')}"`);
+	}
+	console.log(`${chalk.bgGreen('level=info')} ${logMessage}`);
 }
 
 /**

@@ -5,6 +5,7 @@ import { OriginalReminderEmbed } from '../components/embeds';
 import { componentParamType, SlashCommand } from '../types';
 import { formatDate, formattedDateTimeDifference, getReminderHeaderText, stringify, updateUserbase } from '../functions';
 import { promNumRequests } from '../monitoring/prometheus';
+import { logError, logInfo } from '../utils/logHelpers';
 
 
 // Name of options
@@ -33,7 +34,7 @@ const command : SlashCommand = {
 
 			// User facing indizes start at 1, substract one to get array index
 			const index = (interaction.options.get(optionIndexTitle)?.value as number) - 1;
-			console.log('level=info command="/showReminders" param="' + index + '" userId=' + commandUserId + ' username="' + interaction.user.username + '"');
+			logInfo(`command="/showReminders" param="${ index }" userId="${ commandUserId }"`);
 
 			// Get all reminders
 			const reminders = await getAllUserReminders(commandUserId);
@@ -74,7 +75,7 @@ const command : SlashCommand = {
 				allowedMentions: { parse: [] },
 			});
 		} catch (err) {
-			console.log('level=error command="/showReminder" msg="' + stringify(err) + '"');
+			logError(`command="/showReminder" msg="${ stringify(err) }"`);
 		}
 	},
 };
