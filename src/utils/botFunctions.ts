@@ -12,6 +12,8 @@ import { previousPage } from '../buttonEvents/listPage/previousPage';
 import { nextPage } from '../buttonEvents/listPage/nextPage';
 import { refreshList } from '../buttonEvents/listPage/refreshList';
 import { deleteReminderMessage } from '../buttonEvents/sentReminder/deleteReminder';
+import { activeReminderAmountGauge, userbaseGauge } from 'src/monitoring/prometheus';
+import { getGlobalActiveDocuments, getUserbaseSize } from './databaseAcces';
 
 /**
  * Handles events like debug and error and logs them accordingly
@@ -75,9 +77,15 @@ export function handleBotReady(client: Client<true>) {
 	}
 }
 
+/**
+ * Handles all interactions (button events, commands, modals)
+ * @param interaction incoming interaction
+ * @param client client the interaction came from
+ */
 export async function handleBotInteraction(interaction: Interaction<CacheType>, client: Client<boolean>) {
 	// Handle button events
 	// TODO: switch case-ify
+	// TODO: move button, command and modal handler in own files
 	if (interaction.isButton()) {
 		if (interaction.customId === 'add-remindee' as ButtonCustomID) {
 			await addRemindee(interaction);
@@ -118,4 +126,26 @@ export async function handleBotInteraction(interaction: Interaction<CacheType>, 
 		logError(`msg="There was an error while executing this command!" command="${ command.command?.name }" error="${ JSON.stringify(error).replaceAll('"', '\'') }"`);
 		await interaction.reply({ content: 'There was an error while executing this command!', ephemeral: true });
 	}
+}
+
+/**
+ * Handle general program startup (logs, prometheus, etc)
+ */
+export function handleInit() {
+	logTrace(`msg="Node.js version: ${ process.version }"`);
+	logTrace(`msg"Package versions: ${ stringify(process.versions) }"`);
+
+	// Set prometheus defaults
+	// Get docs and set them via prometheus
+	getGlobalActiveDocuments().then((count) => {
+		activeReminderAmountGauge.set(count);
+	});
+
+	getUserbaseSize().then((res) => {
+		const arr = res.toArray();
+		arr.then((doc) => {
+			const size = doc.length > 0 ? doc[0]['size'] : 0;
+			userbaseGauge.set(size);
+		});
+	});
 }
