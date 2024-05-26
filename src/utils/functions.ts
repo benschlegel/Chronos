@@ -189,7 +189,7 @@ function msToSeconds(ms: number) {
  * @param ms ms to be converted
  * @returns formated time (e.g. 2d3h30m), skips values if 0
  */
-function msToMHDMY(ms: number) {
+export function msToMHDMY(ms: number) {
 	let month,
 		day,
 		hour,
