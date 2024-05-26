@@ -3,6 +3,7 @@ import chalk from 'chalk';
 /**
  * Logs with info level (handles level + colors)
  * @param message message to log
+ * @returns formatted string (used for testing)
  */
 export function logInfo(message: string) {
 	let logMessage = message;
@@ -19,7 +20,9 @@ export function logInfo(message: string) {
 	}
 
 	// Log formatted message to console
-	console.log(`${chalk.bgGreen('level="info"')} ${logMessage}`);
+	logMessage = `${chalk.bgGreen('level="info"')} ${logMessage}`;
+	console.log(logMessage);
+	return logMessage;
 }
 
 /**
