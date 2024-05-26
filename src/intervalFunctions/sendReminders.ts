@@ -34,7 +34,7 @@ export async function sendReminders() {
 		const reminderAmount = reminders.length;
 		sentReminderAmountGauge.set(reminderAmount);
 
-		logDebug(`msg="sending ${reminders.length} reminders now." data="${ reminders.map((r) => {r.sendInOriginalChannel, r.reminderDate;}) }"`);
+		logDebug(`msg="sending ${reminders.length} reminders now." data="${ stringify(reminders.map((r) => ({ deliverOnServer: r.sendInOriginalChannel, date: r.reminderDate }))) }"`);
 		let promises: Promise<any>[] = [];
 		for (const reminder of reminders) {
 			promises = [...promises, ...sendReminder(reminder)];
@@ -106,7 +106,7 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 				],
 				components: [deleteReminderButton],
 			}).then(() => {
-			logDebug(`command="sendReminder" reminderDate="${ reminder.reminderDate }"  delivery="channel"`);
+			logDebug(`command="sendReminder" channelId="${ channel.id }" delivery="channel"`);
 			// setReminderDone(reminder._id);
 
 			// Add to ids to be deleted
@@ -133,7 +133,7 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 					],
 					components: [deleteReminderButton],
 				}).then(() => {
-				logDebug(`command="sendReminder" reminderDate="${ reminder.reminderDate }" id="${ receiverId }" delivery="DM"`);
+				logDebug(`command="sendReminder" id="${ receiverId }" delivery="DM"`);
 				// setReminderDone(reminder._id);
 
 				// Add to ids to be deleted
