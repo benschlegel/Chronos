@@ -1,3 +1,4 @@
+import { logError } from '../utils/logHelpers';
 import { stringify } from '../functions';
 import * as client from 'prom-client';
 
@@ -61,7 +62,7 @@ Bun.serve({
 		return new Response('404!');
 	},
 	error(error) {
-		console.log('level=error msg="bun serve error" error="' + stringify(error) + '"');
+		logError(`msg="bun serve error" error="${ stringify(error) }"`);
 		process.exit(1);
 	},
 });

@@ -3,6 +3,7 @@ import { activeReminderAmountGauge } from '../monitoring/prometheus';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { formatDate } from '../functions';
 import { isUserReminderOwner, isUserReminderParticipant, removeUserFromReminder, setRemindersDone, findReminderById } from '../utils/databaseAcces';
+import { logError } from '../utils/logHelpers';
 
 export async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
 	if (!interaction.message.editable) {
@@ -42,7 +43,7 @@ export async function cancelReminder(interaction: ButtonInteraction<CacheType>) 
 
 	const reminder = await findReminderById(messageId);
 	if (!reminder) {
-		console.log('level=error msg="no reminder found." state="cancelReminder" param="' + messageId + '"');
+		logError(`msg="no reminder found." state="cancelReminder" param="${ messageId }"`);
 		return;
 	}
 
@@ -65,7 +66,7 @@ export async function cancelReminder(interaction: ButtonInteraction<CacheType>) 
 		.setTimestamp(new Date());
 
 	interaction.message.edit({ embeds: [reminderEmbed], components: [], allowedMentions: { users: [] } }).catch(() => {
-		console.log('level=error msg="couldn\'t use button (missing permissions)" state="cancelReminder"');
+		logError('msg="couldn\'t use button (missing permissions)" state="cancelReminder"');
 	});
 	interaction.deferUpdate();
 }

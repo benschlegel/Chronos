@@ -5,6 +5,7 @@ import { stringify } from '../functions';
 import * as listReminders from '../commands/listReminders';
 import * as remindme from '../commands/remindme';
 import * as showReminder from '../commands/showReminder';
+import { logError, logInfo } from '../utils/logHelpers';
 const process = require('process');
 
 export function commandHandler(client: Client) {
@@ -24,7 +25,7 @@ export function commandHandler(client: Client) {
 	// deploy commands
 	(async () => {
 		try {
-			console.log(`level=info msg="Started refreshing ${slashCommands.length} application (/) commands."`);
+			logInfo(`msg="Started refreshing ${slashCommands.length} application (/) commands." data="${slashCommands.length}"`);
 
 			// The put method is used to fully refresh all commands in the guild with the current set
 			const data: any = await rest.put(
@@ -32,10 +33,10 @@ export function commandHandler(client: Client) {
 				{ body: slashCommands.map(command => command.toJSON()) },
 			);
 
-			console.log(`level=info msg="Successfully reloaded ${data.length} application (/) commands."`);
+			logInfo(`msg="Successfully reloaded ${data.length} application (/) commands." data="${data.length}"`);
 		} catch (error) {
 			// And of course, make sure you catch and log any errors!
-			console.log('level=error msg="something went wrong while executing a command" error="' + stringify(error) + '"');
+			logError(`msg="something went wrong while executing a command" error="${ stringify(error) }"`);
 		}
 	})();
 }

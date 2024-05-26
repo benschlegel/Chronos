@@ -1,6 +1,7 @@
+import { logDebug } from '../utils/logHelpers';
 import { deleteOldReminders } from '../utils/databaseAcces';
 
 export async function deleteReminders() {
-	console.log('level=debug msg="deleting old reminders..."');
+	logDebug('msg="deleting old reminders..."');
 	deleteOldReminders();
 }

@@ -1,11 +1,11 @@
-import { APIEmbedField, ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
-import { allUserRemindersMax, getAllUserReminders, getallUserRemindersPage } from '../utils/databaseAcces';
+import { ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
+import { allUserRemindersMax, getallUserRemindersPage } from '../utils/databaseAcces';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { componentParamType, SlashCommand } from '../types';
-import { formatDate, getEmojiFromIndex, getReminderListFooterText, remindersToEmbedFields, stringify, updateUserbase } from '../functions';
-import { listButtonRow2, listButtonRow2DisableNext, listButtonRow2DisablePrev, listButtonRow2DisablePrevNext } from '../components/buttons';
+import { getReminderListFooterText, remindersToEmbedFields, stringify, updateUserbase } from '../functions';
+import { listButtonRow2DisablePrev, listButtonRow2DisablePrevNext } from '../components/buttons';
 import { promNumRequests } from '../monitoring/prometheus';
-import { logInfo } from '../utils/logHelpers';
+import { logError, logInfo } from '../utils/logHelpers';
 
 
 // Name of options
@@ -61,10 +61,10 @@ const command : SlashCommand = {
 				components: components,
 				fetchReply: true,
 			}).catch(err => {
-				console.log('level=error command="/listReminders" error="' + stringify(err) + '"');
+				logError(`command="/listReminders" error="${ stringify(err) }"`);
 			});
 		} catch (err) {
-			console.log('level=error command="/listReminders" error="' + stringify(err) + '"');
+			logError(`command="/listReminders" error="${ stringify(err) }"`);
 		}
 	},
 };

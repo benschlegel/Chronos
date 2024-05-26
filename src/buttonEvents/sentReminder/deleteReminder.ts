@@ -1,4 +1,5 @@
 import { ButtonInteraction, CacheType } from 'discord.js';
+import { logError, logInfo } from '../../utils/logHelpers';
 
 export async function deleteReminderMessage(interaction: ButtonInteraction<CacheType>) {
 	if (interaction.message.deletable) {
@@ -23,13 +24,13 @@ export async function deleteReminderMessage(interaction: ButtonInteraction<Cache
 	} else {
 		// No permissions to delete message
 		const isDMBased = interaction.channel?.isDMBased();
-		console.log('level=error msg="bot does not have permission to delete message" channel="' + interaction.message.channelId + '" user="' + interaction.user.username + '" isDMBased="' + isDMBased + '"');
+		logError(`msg="bot does not have permission to delete message" channel="${ interaction.message.channelId }" user="${ interaction.user.username }" isDMBased="${ isDMBased }"`);
 		await interaction.reply({ content: ':warning: Bot does not have permission to delete message here.', ephemeral: true });
 	}
 }
 
 function deleteMessage(interaction: ButtonInteraction<CacheType>) {
 	interaction.message.delete().then(() => {
-		console.log('level=info msg="Successfully deleted reminder message" channel="' + interaction.message.channelId + '" user="' + interaction.user.username + '"');
+		logInfo(`msg="Successfully deleted reminder message" channel="${ interaction.message.channelId }" user="${ interaction.user.username }"`);
 	});
 }

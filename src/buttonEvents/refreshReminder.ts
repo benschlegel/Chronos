@@ -2,11 +2,12 @@ import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { formattedDateTimeDifference, formatDate } from '../functions';
 import { findReminderById } from '../utils/databaseAcces';
+import { logDebug, logError } from '../utils/logHelpers';
 
 export async function refreshReminder(interaction: ButtonInteraction<CacheType>) {
 	if (!interaction.message.editable) {
 		await interaction.reply({ content: '❌ Bot does not have permissions in this channel.', ephemeral: true });
-		console.log('level=debug button="refreshReminder" error="Bot does not have permissions in this channel." channel="' + interaction.channelId + '"');
+		logDebug(`button="refreshReminder" error="Bot does not have permissions in this channel." channel="${ interaction.channelId }"`);
 		return;
 	}
 
@@ -23,7 +24,7 @@ export async function refreshReminder(interaction: ButtonInteraction<CacheType>)
 
 	const reminder = await findReminderById(messageId);
 	if (!reminder) {
-		console.log('level=error msg="no reminder found." state="refreshReminder" param="' + messageId + '"');
+		logError(`msg="no reminder found." state="refreshReminder" param="${ messageId }"`);
 		return;
 	}
 	const date = reminder.reminderDate;

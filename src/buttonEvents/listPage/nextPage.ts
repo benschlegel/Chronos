@@ -18,7 +18,7 @@ export async function nextPage(interaction: ButtonInteraction<CacheType>) {
 
 	if (!footerTextOld) {
 		await interaction.reply({ content: '❌ Could not find embed, please run `/list-reminders` again.', ephemeral: true });
-		console.log('level=error button="nextPage" error="no embed or footerText" channel="' + interaction.channelId + '"');
+		logError(`button="nextPage" error="no embed or footerText" channel="${ interaction.channelId }"`);
 		return;
 	}
 
@@ -33,7 +33,7 @@ export async function nextPage(interaction: ButtonInteraction<CacheType>) {
 	const newPageIndex = currentPageIndex + 1;
 	if (newPageIndex > maxPages) {
 		await interaction.reply({ content: '❌ No next page, please refresh list or try again later.', ephemeral: true });
-		console.log('level=error button="nextPage" error="no next page" currentPage="' + currentPageIndex + '" maxPage="' + maxPages + '" channel="' + interaction.channelId + '"');
+		logError(`button="nextPage" error="no next page" currentPage="${ currentPageIndex }" maxPage="${ maxPages }" channel="${ interaction.channelId }"`);
 		return;
 	}
 

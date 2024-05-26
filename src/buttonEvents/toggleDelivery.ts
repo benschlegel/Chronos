@@ -1,6 +1,7 @@
 import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
 import { getReminderHeaderText } from '../functions';
 import { isUserReminderOwner, findAndToggleDelivery } from '../utils/databaseAcces';
+import { logError } from '../utils/logHelpers';
 
 export async function toggleDelivery(interaction: ButtonInteraction<CacheType>) {
 	if (!interaction.message.editable) {
@@ -25,7 +26,7 @@ export async function toggleDelivery(interaction: ButtonInteraction<CacheType>) 
 	const sendInOriginalChannel = await findAndToggleDelivery(messageId);
 
 	interaction.message.edit({ content: getReminderHeaderText(userId, sendInOriginalChannel), allowedMentions: { users: [] } }).catch(() => {
-		console.log('level=error msg="couldn\'t use button (missing permissions)"');
+		logError('msg="couldn\'t use button (missing permissions)"');
 	});
 	interaction.deferUpdate();
 }
