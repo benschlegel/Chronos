@@ -242,6 +242,30 @@ export function randomIntFromInterval(min: number, max: number) { // min and max
 }
 
 /**
+ * Converts seconds to ms (e.g. seconds(3.5) => 3500)
+ * @param seconds how many seconds to convert to milliseconds
+ */
+export function secondsToMs(seconds: number) {
+	return seconds * 1000;
+}
+
+/**
+ * Converts minutes to ms (e.g. minutes(3.5) => 210000)
+ * @param minutes how many minutes to convert to milliseconds
+ */
+export function minutesToMs(minutes: number) {
+	return minutes * 1000 * 60;
+}
+
+/**
+ * Converts hours to ms (e.g. hours(3.5) => 12600000)
+ * @param hours how many hours to convert to milliseconds
+ */
+export function hoursToMs(hours: number) {
+	return hours * 1000 * 60 * 60;
+}
+
+/**
  * Parses a string to reminder (used in /remindme and dm command)
  * also replies with error message (via interaction), if anything goes wrong
  */

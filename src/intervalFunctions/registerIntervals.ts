@@ -1,11 +1,12 @@
+import { minutesToMs, secondsToMs } from '../functions';
 import { logInfo } from '../utils/logHelpers';
 import { checkPing } from './checkPing';
 import { checkUptime } from './checkUptime';
 import { deleteReminders } from './deleteReminders';
 
-const deleteInterval = 60 * 10 * 1000;
-const pingInterval = 5 * 1000;
-const checkAliveInterval = 30 * 1000;
+const deleteInterval = minutesToMs(10);
+const pingInterval = secondsToMs(5);
+const checkAliveInterval = secondsToMs(30);
 
 export function registerIntervals() {
 	// Other intervals
