@@ -12,7 +12,7 @@ import { previousPage } from '../buttonEvents/listPage/previousPage';
 import { nextPage } from '../buttonEvents/listPage/nextPage';
 import { refreshList } from '../buttonEvents/listPage/refreshList';
 import { deleteReminderMessage } from '../buttonEvents/sentReminder/deleteReminder';
-import { activeReminderAmountGauge, userbaseGauge } from 'src/monitoring/prometheus';
+import { activeReminderAmountGauge, userbaseGauge } from '../monitoring/prometheus';
 import { getGlobalActiveDocuments, getUserbaseSize } from './databaseAcces';
 
 /**
@@ -55,7 +55,7 @@ export function handleBotEvents(client: Client<boolean>) {
  */
 export function handleBotReady(client: Client<true>) {
 	logInfo(`msg="Ready! Logged in as ${chalk.bgYellow(client.user.tag)}"`);
-	if (process.env.DEV) {
+	if (globalThis.process.env.DEV && globalThis.process.env.DEV === 'true') {
 		logBanner(`
 	   ______   __  __   ____     ____     _   __   ____     _____             ____     ______   _    __
 	  / ____/  / / / /  / __ \\   / __ \\   / | / /  / __ \\   / ___/            / __ \\   / ____/  | |  / /

@@ -1,7 +1,7 @@
 // make choice buttons
 
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
-import { ButtonCustomID } from 'src/types';
+import { ButtonCustomID } from '../types';
 
 // MakeChoice Buttons
 

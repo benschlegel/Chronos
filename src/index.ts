@@ -9,9 +9,6 @@ import { logError } from './utils/logHelpers';
 import { handleBotInteraction, handleBotReady, handleInit } from './utils/botFunctions';
 import { registerIntervals } from './intervalFunctions/registerIntervals';
 
-// register cron job for sendReminders, triggers "every first second", once per minute
-Cron('1 * * * * *', { timezone: 'Europe/Vienna' }, sendReminders);
-
 // Handle startup logs, prometheus, etc
 handleInit();
 
@@ -23,6 +20,9 @@ export const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIn
 client.once(Events.ClientReady, c => {
 	handleBotReady(c);
 	registerIntervals();
+
+	// register cron job for sendReminders, triggers "every first second", once per minute
+	Cron('1 * * * * *', { timezone: 'Europe/Vienna' }, sendReminders);
 });
 
 // load commands
@@ -44,7 +44,7 @@ client.on('messageCreate', async message => {
 });
 
 // Log in to Discord with client token
-client.login(process.env.TOKEN).catch(err => {
+client.login(globalThis.process.env.TOKEN).catch(err => {
 	logError(`msg="could not log in!" error="${ stringify(err) }"`);
 });
 
