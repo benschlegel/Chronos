@@ -37,7 +37,7 @@ export async function sendReminders() {
 		logDebug(`msg="sending ${reminders.length} reminders now." data="${ stringify(reminders.map((r) => ({ deliverOnServer: r.sendInOriginalChannel, date: r.reminderDate }))) }"`);
 		let promises: Promise<any>[] = [];
 		for (const reminder of reminders) {
-			promises = [...promises, ...sendReminder(reminder)];
+			promises = [...promises, ...(await sendReminder(reminder))];
 		}
 
 		// Log time after all reminders
@@ -64,7 +64,7 @@ export async function sendReminders() {
 	});
 }
 
-function sendReminder(reminder: CreateReminder): Promise<any>[] {
+async function sendReminder(reminder: CreateReminder) {
 	// Create embed
 	const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
 		.addFields(
@@ -75,7 +75,7 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 
 	// TODO: make optional in config
 	// Delete original message before sending out reminder
-	(client.channels.cache.get(reminder.channelId) as TextBasedChannel).messages.delete(reminder._id);
+	// (client.channels.cache.get(reminder.channelId) as TextBasedChannel).messages.delete(reminder._id);
 
 	// Check if bot should send dm or in original channel
 	if (reminder.sendInOriginalChannel) {
@@ -85,7 +85,7 @@ function sendReminder(reminder: CreateReminder): Promise<any>[] {
 			discordTags.push('<@' + receiverId + '>');
 		}
 
-		const channel = client.channels.cache.get(reminder.channelId) as TextChannel;
+		const channel = await client.channels.fetch(reminder.channelId) as TextChannel;
 
 		if (reminder.mention) {
 			const role = channel.guild.roles.cache.get(reminder.mention);
