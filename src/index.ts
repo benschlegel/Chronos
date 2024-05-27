@@ -21,6 +21,9 @@ client.once(Events.ClientReady, c => {
 	handleBotReady(c);
 	registerIntervals();
 
+	// Try to send overdue reminders on startup
+	sendReminders();
+
 	// register cron job for sendReminders, triggers "every first second", once per minute
 	Cron('1 * * * * *', { timezone: 'Europe/Vienna' }, sendReminders);
 });
