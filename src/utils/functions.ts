@@ -353,6 +353,6 @@ export async function createReminderFromMessage(message: Message, reminder: Pars
 		newReminder.sendInOriginalChannel = true;
 	}
 
-	logDebug(`msg="creating new reminder" data="${stringify({ date: newReminder.reminderDate })}" user="${userId}"`);
+	logDebug(`msg="creating new reminder" data="${stringify({ date: formatDate(newReminder.reminderDate) })}" user="${userId}"`);
 	createReminder(newReminder);
 }

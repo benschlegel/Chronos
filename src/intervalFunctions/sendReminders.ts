@@ -1,4 +1,4 @@
-import { EmbedBuilder, TextBasedChannel, TextChannel } from 'discord.js';
+import { EmbedBuilder, TextChannel } from 'discord.js';
 import { client } from '../index';
 import { OriginalReminderEmbed } from '../components/embeds';
 import { stringify, formatDate } from '../utils/functions';
@@ -34,7 +34,7 @@ export async function sendReminders() {
 		const reminderAmount = reminders.length;
 		sentReminderAmountGauge.set(reminderAmount);
 
-		logDebug(`msg="sending ${reminders.length} reminders now." data="${ stringify(reminders.map((r) => ({ deliverOnServer: r.sendInOriginalChannel, date: r.reminderDate }))) }"`);
+		logDebug(`msg="sending ${reminders.length} reminder(s) now." data="${ stringify(reminders.map((r) => ({ deliverToGuild: r.sendInOriginalChannel, date: formatDate(r.reminderDate) }))) }"`);
 		let promises: Promise<any>[] = [];
 		for (const reminder of reminders) {
 			promises = [...promises, ...(await sendReminder(reminder))];
