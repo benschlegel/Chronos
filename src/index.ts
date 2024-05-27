@@ -47,4 +47,3 @@ client.on('messageCreate', async message => {
 client.login(globalThis.process.env.TOKEN).catch(err => {
 	logError(`msg="could not log in!" error="${ stringify(err) }"`);
 });
-
