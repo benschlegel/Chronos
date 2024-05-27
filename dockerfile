@@ -1,22 +1,14 @@
-FROM oven/bun:1-alpine AS build
-WORKDIR /app
+FROM oven/bun:1
 
+# Copy the lock and package file
 COPY bun.lockb .
 COPY package.json .
 
+# Install dependencies
 RUN bun install --frozen-lockfile
 
+# Copy your source code
+# If only files in the src folder changed, this is the only step that gets executed!
 COPY . .
 
-# compile everything to a binary called cli which includes the bun runtime
-RUN bun build ./src/index.ts --compile --minify --outfile cli
-
-FROM gcr.io/distroless/cc
-
-WORKDIR /app
-
-# copy the compiled binary from the build image
-COPY --from=build /app/cli /app/cli
-
-# execute the binary!
-CMD ["/app/cli"]
+CMD ["bun", "run", "src/index.ts"]
