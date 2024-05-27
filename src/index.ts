@@ -5,7 +5,7 @@ import { sendReminders } from './intervalFunctions/sendReminders';
 import { commandHandler } from './handlers/command';
 import { Cron } from 'croner';
 import { handleDM } from './messageEvents/directMessage';
-import { logError } from './utils/logHelpers';
+import { logError, logTrace } from './utils/logHelpers';
 import { handleBotInteraction, handleBotReady, handleInit } from './utils/botFunctions';
 import { registerIntervals } from './intervalFunctions/registerIntervals';
 
@@ -22,7 +22,9 @@ client.once(Events.ClientReady, c => {
 	registerIntervals();
 
 	// Try to send overdue reminders on startup
-	sendReminders();
+	sendReminders().then(() => {
+		logTrace('msg="Checking for reminders (startup)"');
+	});
 
 	// register cron job for sendReminders, triggers "every first second", once per minute
 	Cron('1 * * * * *', { timezone: 'Europe/Vienna' }, sendReminders);
