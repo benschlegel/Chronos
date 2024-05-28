@@ -1,5 +1,22 @@
-import { describe, test, expect } from 'bun:test';
+import { describe, test, expect } from 'vitest';
 import { formatDate, hoursToMs, minutesToMs, msToMHDMY, secondsToMs } from '../functions';
+
+vi.mock('bun', () => ({
+	default: {
+		serve: vi.fn(() => ({
+			fetch: vi.fn(() => Promise.resolve()),
+			error: vi.fn(),
+		})),
+	},
+}));
+
+vi.mock('MongoDb', () => ({
+	default: vi.fn(),
+	MongoClient: {
+		db: vi.fn(),
+	},
+}));
+
 
 // TODO: use test.each
 describe('time converstion', () => {

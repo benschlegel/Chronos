@@ -1,7 +1,7 @@
 import { logError } from '../utils/logHelpers';
 import { stringify } from '../utils/functions';
 import * as client from 'prom-client';
-
+import Bun from 'bun';
 const collectDefaultMetrics = client.collectDefaultMetrics;
 const prefix = 'chronos_';
 collectDefaultMetrics({ prefix });

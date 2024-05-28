@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeAll } from 'bun:test';
+import { describe, test, expect, beforeAll } from 'vitest';
 import { logBanner, logDebug, logError, logInfo, logTrace, logWarn } from '../logHelpers';
 
 describe('logging', () => {
