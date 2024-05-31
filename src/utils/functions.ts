@@ -154,8 +154,8 @@ export async function getReminderListFooterText(userId: string, newPageIndex: nu
  * @param date the date to be converted
  * @returns date in 'day/month/year hour:minute' format
  */
-export function formatDate(date: Date) {
-	return date.toLocaleString([], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' });
+export function formatDate(date: Date, locale = 'de-EN') {
+	return date.toLocaleString([locale], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute:'2-digit' });
 }
 
 /**

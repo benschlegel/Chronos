@@ -10,13 +10,6 @@ vi.mock('bun', () => ({
 	},
 }));
 
-vi.mock('MongoDb', () => ({
-	default: vi.fn(),
-	MongoClient: {
-		db: vi.fn(),
-	},
-}));
-
 
 // TODO: use test.each
 describe('time converstion', () => {
@@ -55,7 +48,7 @@ describe('time converstion', () => {
 	describe('format dates as string', () => {
 		test('formatDate(1995, 11, 17, 3, 24, 0) to be "12/17/95, 03:24 AM"', () => {
 			const date = new Date(1995, 11, 17, 3, 24, 0);
-			expect(formatDate(date)).toBe('12/17/95, 03:24 AM');
+			expect(formatDate(date, 'de-EN')).toBe('17.12.95, 03:24');
 		});
 
 		test('formatDate(NaN) to be Invalid Date', () => {
