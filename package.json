@@ -9,6 +9,7 @@
     "addToDB": "node --loader ts-node/esm src/scripts/reminders.ts",
     "build": "esbuild src/index.ts --bundle --platform=node --outfile=build/index.js",
     "test": "MONGO_URI='mongodb://127.0.0.1:22329/' vitest",
+    "test-win": "set MONGO_URI='mongodb://127.0.0.1:22329/' && vitest",
     "coverage": "vitest run --coverage"
   },
   "dependencies": {
