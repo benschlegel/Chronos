@@ -16,9 +16,6 @@ const collectionNameMetrics = 'metrics';
 const userbaseID = 'userbase';
 
 // Use connect method to connect to the server
-// TODO: import from separate file, separate file can then be mocked
-// https://www.phind.com/search?cache=cwww4kaaa9n476dgueq935g7
-// https://vitest.dev/api/vi.html#vi-stubenv
 const dbClient = new MongoClient(uri);
 
 const database = dbClient.db(dbName);

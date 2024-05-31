@@ -7,6 +7,7 @@ export default defineConfig({
 			'src/monitoring/prometheus.ts',
 			// 'src/utils/tests/functions.test.ts',
 		],
+		setupFiles: ['tests/vitest.setup.ts'],
 		environment: 'node',
 		coverage: {
 			reporter: ['text', 'json', 'html'],

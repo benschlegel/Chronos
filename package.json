@@ -8,7 +8,7 @@
     "bot": "bun --env-file=.env src/index.ts",
     "addToDB": "node --loader ts-node/esm src/scripts/reminders.ts",
     "build": "esbuild src/index.ts --bundle --platform=node --outfile=build/index.js",
-    "test": "vitest",
+    "test": "MONGO_URI='mongodb://127.0.0.1:22329/' vitest",
     "coverage": "vitest run --coverage"
   },
   "dependencies": {
@@ -31,6 +31,7 @@
     "bun-types": "^1.1.10",
     "esbuild": "^0.20.2",
     "eslint": "^8.31.0",
+    "mongodb-memory-server": "^9.2.0",
     "typescript": "^4.9.4",
     "vite": "^5.2.11",
     "vitest": "^1.6.0"
