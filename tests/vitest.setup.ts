@@ -6,6 +6,15 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 const mongoInstance = await MongoMemoryServer.create();
 vitest.stubEnv('MONGO_URI', mongoInstance.getUri());
 
+// Mock bun module
+vi.mock('bun', () => ({
+	default: {
+		serve: vi.fn(() => ({
+			fetch: vi.fn(() => Promise.resolve()),
+			error: vi.fn(),
+		})),
+	},
+}));
 beforeAll(() => {
 	//
 });

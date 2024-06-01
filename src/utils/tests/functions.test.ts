@@ -1,15 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import { formatDate, hoursToMs, minutesToMs, msToMHDMY, secondsToMs } from '../functions';
 
-vi.mock('bun', () => ({
-	default: {
-		serve: vi.fn(() => ({
-			fetch: vi.fn(() => Promise.resolve()),
-			error: vi.fn(),
-		})),
-	},
-}));
-
 // TODO: use test.each
 describe('time converstion', () => {
 	describe('seconds-hours to ms', () => {
