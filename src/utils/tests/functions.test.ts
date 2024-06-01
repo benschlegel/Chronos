@@ -10,7 +10,6 @@ vi.mock('bun', () => ({
 	},
 }));
 
-
 // TODO: use test.each
 describe('time converstion', () => {
 	describe('seconds-hours to ms', () => {

@@ -1,13 +1,16 @@
 import { afterAll, beforeAll } from 'vitest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 
-let mongoInstance: MongoMemoryServer;
 
-beforeAll(async () => {
-	mongoInstance = await MongoMemoryServer.create({ instance: { port: 22329, ip: '127.0.0.1' } });
+// stubEnv needs to be here so env is stubbed in time for init code in databaseAccess.ts
+const mongoInstance = await MongoMemoryServer.create();
+vitest.stubEnv('MONGO_URI', mongoInstance.getUri());
+
+beforeAll(() => {
+	//
 });
 
 afterAll(async () => {
 	await mongoInstance.stop();
-	vi.unstubAllGlobals();
+	vitest.unstubAllEnvs();
 });
