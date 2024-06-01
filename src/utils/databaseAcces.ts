@@ -10,16 +10,16 @@ if (globalThis.process.env.DEV && globalThis.process.env.DEV === 'true') {
 }
 
 const uri = globalThis.process.env.MONGO_URI;
-const dbName = !useDevDatabase ? 'Chronos' : 'Chronos-Dev';
-const collectionName = 'reminders';
-const collectionNameMetrics = 'metrics';
+export const dbName = !useDevDatabase ? 'Chronos' : 'Chronos-Dev';
+export const collectionNameReminders = 'reminders';
+export const collectionNameMetrics = 'metrics';
 const userbaseID = 'userbase';
 
 // Use connect method to connect to the server
 const dbClient = new MongoClient(uri);
 
 const database = dbClient.db(dbName);
-const reminderCollection = database.collection<CreateReminder>(collectionName);
+const reminderCollection = database.collection<CreateReminder>(collectionNameReminders);
 const metricCollection = database.collection<Userbase>(collectionNameMetrics);
 
 export async function createReminder(reminder: CreateReminder): Promise<string> {
