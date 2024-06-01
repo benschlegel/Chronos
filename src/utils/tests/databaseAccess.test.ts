@@ -67,6 +67,28 @@ describe('simple db access', () => {
 			expect(foundReminder).toMatchObject(SIMPLE_REMINDER);
 		});
 
+		test('multiple inserts should add documents and matchs', async () => {
+			const insertedId1 = await createReminder(SIMPLE_REMINDER);
+
+			const reminder2: CreateReminder = { ...SIMPLE_REMINDER, _id: '987654321' };
+			const insertedId2 = await createReminder(reminder2);
+
+			// Check if ID matches
+			expect(insertedId1).toBe(SIMPLE_REMINDER._id);
+			expect(insertedId2).toBe(reminder2._id);
+
+			// Check if there are 2 documents in the collection
+			const foundReminders = await reminderCollection.countDocuments();
+			expect(foundReminders).toBe(2);
+
+			// Check if document matches when querying database
+			const foundReminder1 = await reminderCollection.findOne({ _id: SIMPLE_REMINDER._id });
+			expect(foundReminder1).toMatchObject(SIMPLE_REMINDER);
+
+			const foundReminder2 = await reminderCollection.findOne({ _id: reminder2._id });
+			expect(foundReminder2).toMatchObject(reminder2);
+		});
+
 		test('insert with duplicate ids should fail', async () => {
 			// Insert first document
 			await createReminder(SIMPLE_REMINDER);
