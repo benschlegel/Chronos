@@ -1,170 +1,36 @@
-// make choice buttons
-
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { ButtonCustomID } from '../types';
 
-// MakeChoice Buttons
+function button(customId: ButtonCustomID, args: (string | number)[], style = ButtonStyle.Secondary) {
+	return new ButtonBuilder().setCustomId([customId, ...args].join(':')).setStyle(style);
+}
 
-const addRemindeeID: ButtonCustomID = 'add-remindee';
-const editReminderID: ButtonCustomID = 'edit-reminder';
-const cancelReminderID: ButtonCustomID = 'cancel-reminder';
-const toggleDeliveryID: ButtonCustomID = 'toggle-delivery';
-const refreshReminderID: ButtonCustomID = 'refresh-reminder';
-const prevPageID: ButtonCustomID = 'previous-page';
-const nextPageID: ButtonCustomID = 'next-page';
-const refreshPageID: ButtonCustomID = 'refresh-page';
-const deleteReminderID: ButtonCustomID = 'delete-reminder';
-export const buttonRow1 = new ActionRowBuilder<ButtonBuilder>()
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(addRemindeeID)
-			.setEmoji('📅')
-			.setLabel('Remind me as well')
-			.setStyle(ButtonStyle.Primary),
-	)
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(editReminderID)
-			.setEmoji('✏️')
-			.setLabel('Edit reminder')
-			.setStyle(ButtonStyle.Secondary),
-	)
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(toggleDeliveryID)
-			.setEmoji('✉️')
-			.setLabel('Toggle delivery')
-			.setStyle(ButtonStyle.Secondary),
+export function buttonRow(...buttons: ButtonBuilder[]) {
+	return new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
+}
+
+export const addRemindeeButton = (id: string) => button('add-remindee', [id], ButtonStyle.Primary).setEmoji('📅').setLabel('Remind me as well');
+export const editButton = (id: string) => button('edit-reminder', [id]).setEmoji('✏️').setLabel('Edit');
+export const refreshButton = (id: string) => button('refresh-reminder', [id]).setEmoji('🔄');
+export const restoreButton = (id: string) => button('restore-reminder', [id]).setEmoji('↩️').setLabel('Undo');
+export const cancelButton = (id: string, label: string) => button('cancel-reminder', [id], ButtonStyle.Danger).setEmoji('✖️').setLabel(label);
+export const toggleDeliveryButton = (id: string, sendInOriginalChannel: boolean) => button('toggle-delivery', [id])
+	.setEmoji(sendInOriginalChannel ? '✉️' : '📢')
+	.setLabel(sendInOriginalChannel ? 'Send as DM instead' : 'Send in channel instead');
+
+// The last argument is only used to keep the custom ids within a message unique
+export const listPageButton = (page: number, key: 'previous' | 'next' | 'refresh' | 'all') => button('list-page', [page, key]);
+
+export const openListButton = () => button('open-list', []).setEmoji('📚').setLabel('All reminders');
+export const disableSummaryButton = () => button('disable-summary', []).setEmoji('🔕').setLabel('Turn off');
+
+export function deliveredReminderRows(id: string, isRecurring: boolean) {
+	const actions = buttonRow(
+		button('snooze', [id, 10]).setEmoji('💤').setLabel('10 min'),
+		button('snooze', [id, 60]).setLabel('1 hour'),
+		button('snooze', [id, 24 * 60]).setLabel('1 day'),
+		button('snooze-custom', [id]).setLabel('Custom…'),
+		button('delete-reminder', [id], ButtonStyle.Success).setEmoji('✔️').setLabel('Done'),
 	);
-
-export const buttonRow1DMReminder = new ActionRowBuilder<ButtonBuilder>()
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(editReminderID)
-			.setEmoji('✏️')
-			.setLabel('Edit reminder')
-			.setStyle(ButtonStyle.Secondary),
-	);
-
-export const buttonRow1DMShow = new ActionRowBuilder<ButtonBuilder>()
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(editReminderID)
-			.setEmoji('✏️')
-			.setLabel('Edit reminder')
-			.setStyle(ButtonStyle.Secondary),
-	)
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(toggleDeliveryID)
-			.setEmoji('✉️')
-			.setLabel('Toggle delivery')
-			.setStyle(ButtonStyle.Secondary));
-
-export const buttonRow2 = new ActionRowBuilder<ButtonBuilder>()
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(cancelReminderID)
-			.setEmoji('✖')
-			.setLabel('Delete reminder')
-			.setStyle(ButtonStyle.Danger),
-	)
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(refreshReminderID)
-			.setEmoji('🔄')
-			.setStyle(ButtonStyle.Secondary),
-	);
-
-export const listButtonRow2 = new ActionRowBuilder<ButtonBuilder>()
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(prevPageID)
-			.setEmoji('⬅️')
-			.setStyle(ButtonStyle.Secondary),
-	)
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(nextPageID)
-			.setEmoji('➡️')
-			.setStyle(ButtonStyle.Secondary),
-	)
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(refreshPageID)
-			.setEmoji('🔄')
-			.setStyle(ButtonStyle.Secondary),
-	);
-
-export const listButtonRow2DisableNext = new ActionRowBuilder<ButtonBuilder>()
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(prevPageID)
-			.setEmoji('⬅️')
-			.setStyle(ButtonStyle.Secondary),
-	)
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(nextPageID)
-			.setEmoji('➡️')
-			.setStyle(ButtonStyle.Secondary)
-			.setDisabled(true),
-	)
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(refreshPageID)
-			.setEmoji('🔄')
-			.setStyle(ButtonStyle.Secondary),
-	);
-
-export const listButtonRow2DisablePrev = new ActionRowBuilder<ButtonBuilder>()
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(prevPageID)
-			.setEmoji('⬅️')
-			.setStyle(ButtonStyle.Secondary)
-			.setDisabled(true),
-	)
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(nextPageID)
-			.setEmoji('➡️')
-			.setStyle(ButtonStyle.Secondary),
-	)
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(refreshPageID)
-			.setEmoji('🔄')
-			.setStyle(ButtonStyle.Secondary),
-	);
-
-export const listButtonRow2DisablePrevNext = new ActionRowBuilder<ButtonBuilder>()
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(prevPageID)
-			.setEmoji('⬅️')
-			.setStyle(ButtonStyle.Secondary)
-			.setDisabled(true),
-	)
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(nextPageID)
-			.setEmoji('➡️')
-			.setStyle(ButtonStyle.Secondary)
-			.setDisabled(true),
-	)
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(refreshPageID)
-			.setEmoji('🔄')
-			.setStyle(ButtonStyle.Secondary),
-	);
-
-export const deleteReminderButton = new ActionRowBuilder<ButtonBuilder>()
-	.addComponents(
-		new ButtonBuilder()
-			.setCustomId(deleteReminderID)
-			.setEmoji('✖')
-			.setLabel('Delete message')
-			.setStyle(ButtonStyle.Danger),
-	);
+	return isRecurring ? [actions, buttonRow(button('manage-reminder', [id]).setEmoji('🔁').setLabel('Edit or stop repeating'))] : [actions];
+}

@@ -1,22 +1,25 @@
-import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
-import { updateUserbase } from '../utils/functions';
-import { addReceiverToReminder } from '../utils/databaseAcces';
+import { ButtonInteraction, MessageFlags } from 'discord.js';
+import { getCardView, renderReminderCard } from '../components/reminderCard';
+import { updateUserbase } from '../monitoring/prometheus';
+import { addReceiverToReminder, findReminderById } from '../utils/databaseAcces';
+import { MAX_RECEIVERS } from '../utils/constants';
+import { notActiveText } from '../utils/reminders';
 
-export async function addRemindee(interaction: ButtonInteraction<CacheType>) {
-	// Check if used in '/show', parse messageId from footer
-	const receivedEmbed = interaction.message.embeds[0];
-	const embed = EmbedBuilder.from(receivedEmbed);
-
-	// Database access
-	let messageId = interaction.message?.id as string;
-	if (embed.data.footer?.text) {
-		messageId = embed.data.footer.text;
-	}
+export async function addRemindee(interaction: ButtonInteraction, reminderId: string) {
 	const userId = interaction.user.id;
-	// Prometheus logging
 	updateUserbase(userId);
 
-	// Add to db
-	addReceiverToReminder(messageId, userId);
-	await interaction.reply({ content: ':white_check_mark: You will be reminded of this.', ephemeral: true });
+	const updated = await addReceiverToReminder(reminderId, userId);
+	if (!updated) {
+		const reminder = await findReminderById(reminderId);
+		let content = notActiveText;
+		if (reminder && !reminder.isComplete) {
+			content = reminder.receiverIds.includes(userId) ? '👍 You\'re already on the list.' : `❌ This reminder is full (${ MAX_RECEIVERS } people).`;
+		}
+		await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+		return;
+	}
+
+	await interaction.update(renderReminderCard(updated, getCardView(interaction), userId));
+	await interaction.followUp({ content: '✅ You will be reminded of this.', flags: MessageFlags.Ephemeral });
 }

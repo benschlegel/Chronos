@@ -1,41 +1,35 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
-import { Client, Routes, SlashCommandBuilder } from 'discord.js';
-import { REST } from '@discordjs/rest';
+import { Client, Collection } from 'discord.js';
+import dailySummary from '../commands/dailySummary';
+import listReminders from '../commands/listReminders';
+import remindMessage from '../commands/remindMessage';
+import remindme from '../commands/remindme';
+import serverSettings from '../commands/serverSettings';
+import showReminder from '../commands/showReminder';
+import timezone from '../commands/timezone';
+import { MessageCommand, SlashCommand } from '../types';
 import { stringify } from '../utils/functions';
-import * as listReminders from '../commands/listReminders';
-import * as remindme from '../commands/remindme';
-import * as showReminder from '../commands/showReminder';
 import { logError, logInfo } from '../utils/logHelpers';
 
-export function commandHandler(client: Client) {
+// Add new commands here
+export const slashCommands = new Collection<string, SlashCommand>(
+	[dailySummary, listReminders, remindme, serverSettings, showReminder, timezone].map(command => [command.command.name, command]),
+);
+export const messageCommands = new Collection<string, MessageCommand>(
+	[remindMessage].map(command => [command.command.name, command]),
+);
 
-	const slashCommands : SlashCommandBuilder[] = [];
+export function getCommandData() {
+	return [...slashCommands.values(), ...messageCommands.values()].map(({ command }) => command.toJSON());
+}
 
-	// TODO: add new commands here (+ add import * ...)
-	const commands = [listReminders, remindme, showReminder];
-
-	for (const command of commands.map(c => c.default)) {
-		slashCommands.push(command.command);
-		client.slashCommands.set(command.command.name, command);
+/**
+ * Replaces all commands registered on discord with the current ones
+ */
+export async function deployCommands(client: Client<true>) {
+	try {
+		const deployed = await client.application.commands.set(getCommandData());
+		logInfo(`msg="Successfully reloaded ${ deployed.size } application commands." data="${ deployed.size }"`);
+	} catch (error) {
+		logError(`msg="couldn't deploy commands" error="${ stringify(error) }"`);
 	}
-
-	const rest = new REST({ version: '10' }).setToken(globalThis.process.env.TOKEN);
-
-	// deploy commands
-	(async () => {
-		try {
-			logInfo(`msg="Started refreshing ${slashCommands.length} application (/) commands." data="${slashCommands.length}"`);
-
-			// The put method is used to fully refresh all commands in the guild with the current set
-			const data: any = await rest.put(
-				Routes.applicationCommands(globalThis.process.env.CLIENT_ID),
-				{ body: slashCommands.map(command => command.toJSON()) },
-			);
-
-			logInfo(`msg="Successfully reloaded ${data.length} application (/) commands." data="${data.length}"`);
-		} catch (error) {
-			// And of course, make sure you catch and log any errors!
-			logError(`msg="something went wrong while executing a command" error="${ stringify(error) }"`);
-		}
-	})();
 }

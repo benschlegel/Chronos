@@ -1,71 +1,24 @@
-import { ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
-import { allUserRemindersMax, getallUserRemindersPage } from '../utils/databaseAcces';
-import { OriginalReminderEmbed } from '../components/embeds';
-import { componentParamType, SlashCommand } from '../types';
-import { getReminderListFooterText, remindersToEmbedFields, stringify, updateUserbase } from '../utils/functions';
-import { listButtonRow2DisablePrev, listButtonRow2DisablePrevNext } from '../components/buttons';
-import { promNumRequests } from '../monitoring/prometheus';
-import { logError, logInfo } from '../utils/logHelpers';
+import { ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { renderReminderList } from '../components/reminderList';
+import { promNumRequests, updateUserbase } from '../monitoring/prometheus';
+import { SlashCommand } from '../types';
+import { logInfo } from '../utils/logHelpers';
+import { userCommandContexts, userCommandInstalls } from './contexts';
 
-
-// Name of options
-const commandTitle = 'list-reminders';
-
-const command : SlashCommand = {
+const command: SlashCommand = {
 	command: new SlashCommandBuilder()
-		.setName(commandTitle)
-		.setDescription('Lists all of your reminders.'),
+		.setName('list-reminders')
+		.setDescription('Lists all of your reminders (only visible to you).')
+		.setContexts(userCommandContexts)
+		.setIntegrationTypes(userCommandInstalls),
 
 	async execute(interaction: ChatInputCommandInteraction) {
-		try {
-			// prometheus logging
-			const commandUserId = interaction.user.id;
-			promNumRequests.inc({ listReminders: 1 });
-			updateUserbase(commandUserId);
+		const userId = interaction.user.id;
+		promNumRequests.inc({ listReminders: 1 });
+		updateUserbase(userId);
+		logInfo(`command="/list-reminders" userId="${ userId }"`);
 
-			logInfo(`command="/listReminders" userId=${ commandUserId }`);
-			// Get all reminders
-			const reminders = await getallUserRemindersPage(1, commandUserId);
-
-			// Generate response
-			const text = 'These are all your active reminders:';
-			const fields = remindersToEmbedFields(reminders, 1);
-
-			const maxReminderPages = await allUserRemindersMax(commandUserId);
-			const footerText = await getReminderListFooterText(commandUserId, 1, maxReminderPages);
-
-			// Generate embed
-			const listEmbed = EmbedBuilder.from(OriginalReminderEmbed)
-				.addFields(fields)
-				.setTimestamp(new Date());
-
-			if (maxReminderPages > 0) {
-				listEmbed.setFooter({ text: footerText });
-			}
-
-			// Add correct button row
-			// TODO: only add refresh button if empty
-			const components: componentParamType = [];
-			if (maxReminderPages === 1) {
-				components.push(listButtonRow2DisablePrevNext);
-			} else if (maxReminderPages !== 0) {
-				components.push(listButtonRow2DisablePrev);
-			}
-
-			// Send final reply
-			await interaction.reply({
-				content: text,
-				embeds: [
-					listEmbed,
-				],
-				components: components,
-				fetchReply: true,
-			}).catch(err => {
-				logError(`command="/listReminders" error="${ stringify(err) }"`);
-			});
-		} catch (err) {
-			logError(`command="/listReminders" error="${ stringify(err) }"`);
-		}
+		await interaction.reply({ ...await renderReminderList(userId, 1), flags: MessageFlags.Ephemeral });
 	},
 };
 

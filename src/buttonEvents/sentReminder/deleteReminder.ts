@@ -1,36 +1,26 @@
-import { ButtonInteraction, CacheType } from 'discord.js';
-import { logError, logInfo } from '../../utils/logHelpers';
+import { ButtonInteraction, MessageFlags } from 'discord.js';
+import { findReminderById } from '../../utils/databaseAcces';
 
-export async function deleteReminderMessage(interaction: ButtonInteraction<CacheType>) {
-	if (interaction.message.deletable) {
-		const isDMBased = interaction.channel?.isDMBased();
-		// If button was pressed in DM, delete message (no checking of permissions required)
-		// If it wasn't in DM, check permissions by getting all mentions of message and
-		// checking if interaction user is contained.
-		if (!isDMBased) {
-			const mentions = interaction.message.mentions;
-			const userId = interaction.user.id;
-			const mentionedIds = mentions.users.map(x => x.id);
+/**
+ * Deletes the message of a reminder that was already sent
+ */
+export async function deleteReminderMessage(interaction: ButtonInteraction, reminderId: string) {
+	const fail = async (content: string) => {
+		await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+	};
+	if (interaction.inGuild()) {
+		const userId = interaction.user.id;
+		const { users, roles, everyone } = interaction.message.mentions;
+		// In channels, only users that were reminded are allowed to delete the message
+		if (!users.has(userId)) return fail('❌ Only people who were reminded can remove this message.');
 
-			if (mentionedIds.includes(userId)) {
-				deleteMessage(interaction);
-			} else {
-				await interaction.reply({ content: ':warning: You don\'t have permissions to delete this reminder.', ephemeral: true });
-			}
-		} else {
-			// DM based
-			deleteMessage(interaction);
+		if (users.size > 1 || roles.size > 0 || everyone) {
+			// Others might not have seen it yet. If the reminder doesn't exist anymore, the message is old enough to be removed by anyone
+			const reminder = await findReminderById(reminderId);
+			if (reminder && reminder.receiverIds[0] !== userId) return fail('👥 Others were reminded as well, so only the creator can remove this message.');
 		}
-	} else {
-		// No permissions to delete message
-		const isDMBased = interaction.channel?.isDMBased();
-		logError(`msg="bot does not have permission to delete message" channel="${ interaction.message.channelId }" user="${ interaction.user.username }" isDMBased="${ isDMBased }"`);
-		await interaction.reply({ content: ':warning: Bot does not have permission to delete message here.', ephemeral: true });
 	}
-}
-
-function deleteMessage(interaction: ButtonInteraction<CacheType>) {
-	interaction.message.delete().then(() => {
-		logInfo(`msg="Successfully deleted reminder message" channel="${ interaction.message.channelId }" user="${ interaction.user.username }"`);
-	});
+	// Going through the interaction doesn't require any permissions in the channel
+	await interaction.deferUpdate();
+	await interaction.deleteReply();
 }

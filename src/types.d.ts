@@ -1,52 +1,23 @@
-import { SlashCommandBuilder, Collection, PermissionResolvable, Message, AutocompleteInteraction, ChatInputCommandInteraction, ActionRowData, APIActionRowComponent, APIMessageActionRowComponent, JSONEncodable } from 'discord.js';
+import { AutocompleteInteraction, ChatInputCommandInteraction, ContextMenuCommandBuilder, MessageContextMenuCommandInteraction, SlashCommandBuilder, SlashCommandOptionsOnlyBuilder, SlashCommandSubcommandsOnlyBuilder } from 'discord.js';
 
 export interface SlashCommand {
-    command: SlashCommandBuilder | any,
-    execute: (interaction : ChatInputCommandInteraction) => void,
-    autocomplete?: (interaction: AutocompleteInteraction) => void,
-    cooldown?: number // in seconds
+	command: SlashCommandBuilder | SlashCommandOptionsOnlyBuilder | SlashCommandSubcommandsOnlyBuilder,
+	execute: (interaction: ChatInputCommandInteraction) => Promise<void>,
+	autocomplete?: (interaction: AutocompleteInteraction) => Promise<void>,
 }
 
-export interface Command {
-    name: string,
-    execute: (message: Message, args: Array<string>) => void,
-    permissions: Array<PermissionResolvable>,
-    aliases: Array<string>,
-    cooldown?: number,
+export interface MessageCommand {
+	command: ContextMenuCommandBuilder,
+	execute: (interaction: MessageContextMenuCommandInteraction) => Promise<void>,
 }
 
-interface GuildOptions {
-    prefix: string,
-}
+// Custom ids can contain arguments separated by ":" (e.g. "edit-reminder:<reminder id>")
+export type ButtonCustomID = 'add-remindee' | 'edit-reminder' | 'cancel-reminder' | 'restore-reminder' | 'toggle-delivery' | 'refresh-reminder'
+	| 'list-page' | 'open-list' | 'manage-reminder' | 'delete-reminder' | 'snooze' | 'snooze-custom' | 'disable-summary';
 
-export type GuildOption = keyof GuildOptions
-export interface BotEvent {
-    name: string,
-    once?: boolean | false,
-    execute: (...args: any) => void
-}
+// Used by messages sent before v2
+export type LegacyButtonCustomID = 'previous-page' | 'next-page' | 'refresh-page';
 
-declare module 'discord.js' {
-    export interface Client {
-        slashCommands: Collection<string, SlashCommand>
-        commands: Collection<string, Command>,
-        cooldowns: Collection<string, number>
-    }
-}
+export type SelectCustomID = 'select-reminder';
 
-export type componentParamType = (APIActionRowComponent<APIMessageActionRowComponent> | JSONEncodable<APIActionRowComponent<APIMessageActionRowComponent>> | ActionRowData<any>)[] | undefined
-
-export type ButtonCustomID = 'add-remindee' | 'edit-reminder' | 'cancel-reminder' | 'toggle-delivery' | 'refresh-reminder'
-                            | 'previous-page' | 'next-page' | 'refresh-page' | 'delete-reminder';
-
-export type ModalCustomID = 'text-option-modal'
-
-// Define types/keys for process.env
-declare module 'bun' {
-	interface Env {
-		TOKEN: string;
-		CLIENT_ID: string;
-		MONGO_URI: string;
-		DEV?: string;
-	}
-}
+export type ModalCustomID = 'edit-reminder-modal' | 'remind-message-modal' | 'snooze-modal';

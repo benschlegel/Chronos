@@ -1,72 +1,43 @@
-import { ButtonInteraction, CacheType, EmbedBuilder } from 'discord.js';
-import { activeReminderAmountGauge } from '../monitoring/prometheus';
-import { OriginalReminderEmbed } from '../components/embeds';
-import { formatDate } from '../utils/functions';
-import { isUserReminderOwner, isUserReminderParticipant, removeUserFromReminder, setRemindersDone, findReminderById } from '../utils/databaseAcces';
-import { logError } from '../utils/logHelpers';
+import { ButtonInteraction, MessageFlags } from 'discord.js';
+import { getCardView, renderReminderCard } from '../components/reminderCard';
+import { cancelOwnedReminder, findReminderById, removeUserFromReminder, restoreReminder } from '../utils/databaseAcces';
+import { notActiveText } from '../utils/reminders';
 
-export async function cancelReminder(interaction: ButtonInteraction<CacheType>) {
-	if (!interaction.message.editable) {
-		await interaction.reply({ content: '❌ Bot does not have permissions in this channel.', ephemeral: true });
-		return;
-	}
-
-	// Check if used in '/show', parse messageId from footer
-	const receivedEmbed = interaction.message.embeds[0];
-	const embed = EmbedBuilder.from(receivedEmbed);
-
-	let messageId = interaction.message?.id as string;
-	if (embed.data.footer?.text) {
-		messageId = embed.data.footer.text;
-	}
+export async function cancelReminder(interaction: ButtonInteraction, reminderId: string) {
 	const userId = interaction.user.id;
+	const view = getCardView(interaction);
 
-	// Check permissions
-	const isOwner = await isUserReminderOwner(messageId, userId);
-	if (!isOwner) {
-		// If user isnt the owner and also doesnt participate, return error message
-		const isParticipant = await isUserReminderParticipant(messageId, userId);
-		if (!isParticipant) {
-			interaction.reply({ content: ':x: You do not participate, did not remove you.', ephemeral: true });
-			return;
-		} else {
-			// If user isn't owner but does participate, remove user from reminder
-			await removeUserFromReminder(messageId, userId);
-			interaction.reply({ content: ':white_check_mark: Successfully removed you from this reminder.', ephemeral: true });
-			return;
-		}
-	}
-
-	// If user is the owner, delete reminder
-	// Clear to db
-	// TODO: update and get in same db call
-
-	const reminder = await findReminderById(messageId);
-	if (!reminder) {
-		logError(`msg="no reminder found." state="cancelReminder" param="${ messageId }"`);
+	// If user is the owner, cancel the reminder for everyone
+	const canceled = await cancelOwnedReminder(reminderId, userId);
+	if (canceled) {
+		await interaction.update(renderReminderCard(canceled, view, userId));
 		return;
 	}
 
-	// TODO: fix
-	await setRemindersDone([messageId]);
-	// If successfully edited, update prometheus (-1, one reminder got canceled)
-	activeReminderAmountGauge.dec(1);
-	const date = reminder.reminderDate;
+	// If user isn't the owner but does participate, only remove them from the reminder
+	const updated = await removeUserFromReminder(reminderId, userId);
+	if (updated) {
+		const content = '✅ Successfully removed you from this reminder.';
+		if (view === 'private') {
+			await interaction.update({ content, embeds: [], components: [] });
+		} else {
+			await interaction.update(renderReminderCard(updated, view, userId));
+			await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
+		}
+		return;
+	}
 
-	// Edit embed
-	const reminderEmbed = EmbedBuilder.from(OriginalReminderEmbed)
-		.addFields(
-			{ name: '⏳ Reminder:', value: reminder.reminderContent ?? 'no name provided' },
-			{ name: '\u200B', value: '\u200B' },
-			{ name:  'Date', value: '📅 ' + formatDate(date) },
-			{ name: '\u200B', value: '\u200B' },
-			{ name: 'Canceled', value: '❌ This reminder has been canceled' },
+	const reminder = await findReminderById(reminderId);
+	const content = !reminder || reminder.isComplete ? notActiveText : '❌ You don\'t participate in this reminder.';
+	await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+}
 
-		)
-		.setTimestamp(new Date());
-
-	interaction.message.edit({ embeds: [reminderEmbed], components: [], allowedMentions: { users: [] } }).catch(() => {
-		logError('msg="couldn\'t use button (missing permissions)" state="cancelReminder"');
-	});
-	interaction.deferUpdate();
+export async function undoCancel(interaction: ButtonInteraction, reminderId: string) {
+	const userId = interaction.user.id;
+	const restored = await restoreReminder(reminderId, userId);
+	if (!restored) {
+		await interaction.reply({ content: '❌ Only the creator can restore this reminder, as long as it isn\'t in the past.', flags: MessageFlags.Ephemeral });
+		return;
+	}
+	await interaction.update(renderReminderCard(restored, getCardView(interaction), userId));
 }

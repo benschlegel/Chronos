@@ -1,0 +1,61 @@
+import { LabelBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
+import { ModalCustomID } from '../types';
+import { CreateReminder, Recurrence } from '../utils/DBTypes';
+import { MAX_REMINDER_LENGTH } from '../utils/constants';
+import { truncate } from '../utils/functions';
+import { formatRecurrence } from '../utils/recurrence';
+import { formatInTimezone } from '../utils/time';
+
+export const whenInputId = 'when';
+export const contentInputId = 'content';
+export const repeatInputId = 'repeat';
+
+function whenInput(timezone: string, value?: string) {
+	const input = new TextInputBuilder()
+		.setCustomId(whenInputId)
+		.setStyle(TextInputStyle.Short)
+		.setPlaceholder('tomorrow at 9am')
+		.setMaxLength(100)
+		.setRequired(true);
+	if (value) input.setValue(value);
+	return new LabelBuilder().setLabel('When?').setDescription(`e.g. "in 2 hours" or "friday at 18:00" (${timezone})`).setTextInputComponent(input);
+}
+
+function contentInput(value: string) {
+	const input = new TextInputBuilder()
+		.setCustomId(contentInputId)
+		.setStyle(TextInputStyle.Paragraph)
+		.setMaxLength(MAX_REMINDER_LENGTH)
+		.setRequired(true);
+	if (value) input.setValue(truncate(value, MAX_REMINDER_LENGTH));
+	return new LabelBuilder().setLabel('What?').setTextInputComponent(input);
+}
+
+function repeatInput(recurrence?: Recurrence) {
+	const input = new TextInputBuilder()
+		.setCustomId(repeatInputId)
+		.setStyle(TextInputStyle.Short)
+		.setPlaceholder('every weekday')
+		.setMaxLength(100)
+		.setRequired(false);
+	if (recurrence) input.setValue(formatRecurrence(recurrence));
+	return new LabelBuilder().setLabel('Repeat?').setDescription('e.g. "every monday" or "every 2 weeks", leave empty to not repeat').setTextInputComponent(input);
+}
+
+function modal(customId: ModalCustomID, args: string[], title: string) {
+	return new ModalBuilder().setCustomId([customId, ...args].join(':')).setTitle(title);
+}
+
+export function editReminderModal(reminder: CreateReminder, timezone: string) {
+	return modal('edit-reminder-modal', [reminder._id], 'Edit reminder')
+		.addLabelComponents(contentInput(reminder.reminderContent), whenInput(timezone, formatInTimezone(reminder.reminderDate, timezone)), repeatInput(reminder.recurrence));
+}
+
+export function snoozeModal(reminderId: string, timezone: string) {
+	return modal('snooze-modal', [reminderId], 'Snooze reminder').addLabelComponents(whenInput(timezone));
+}
+
+export function remindMessageModal(channelId: string, messageId: string, content: string, timezone: string) {
+	return modal('remind-message-modal', [channelId, messageId], 'Remind me about this')
+		.addLabelComponents(whenInput(timezone), contentInput(content));
+}
