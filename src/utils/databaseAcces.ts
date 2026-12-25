@@ -142,13 +142,15 @@ export async function toggleReminderDelivery(id: string, userId: string) {
 	);
 }
 
-export async function addReceiverToReminder(id: string, receiverId: string) {
-	// Also switch sendInOriginalChannel to true as a default value, if there are multiple receivers
+/**
+ * @param switchToChannel also send the reminder in the channel from now on, otherwise the delivery stays the same
+ */
+export async function addReceiverToReminder(id: string, receiverId: string, switchToChannel = false) {
 	return reminderCollection.findOneAndUpdate(
 		{ _id: id, isComplete: false, receiverIds: { $ne: receiverId }, [`receiverIds.${ MAX_RECEIVERS - 1 }`]: { $exists: false } },
 		{
 			$addToSet: { receiverIds: receiverId },
-			$set: { sendInOriginalChannel: true },
+			...(switchToChannel && { $set: { sendInOriginalChannel: true } }),
 		},
 		{ returnDocument: 'after' },
 	);

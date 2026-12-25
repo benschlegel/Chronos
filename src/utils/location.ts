@@ -31,8 +31,9 @@ export async function getTargetChannel(interaction: BaseInteraction, channelId: 
 /**
  * Checks if a user is allowed to write in a channel themselves.
  * Otherwise they could use reminders to post in channels they are only able to read.
+ * @param userId who to check, if it isn't the user of the interaction
  */
-export async function canUserPostIn(interaction: BaseInteraction, channelId: string) {
+export async function canUserPostIn(interaction: BaseInteraction, channelId: string, userId = interaction.user.id) {
 	if (channelId === interaction.channelId && !interaction.inGuild()) return true;
 	try {
 		const channel = await interaction.client.channels.fetch(channelId);
@@ -42,9 +43,9 @@ export async function canUserPostIn(interaction: BaseInteraction, channelId: str
 		if ((await getGuildSettings(channel.guildId)).reminderChannelId === channelId) return true;
 
 		const required = getPostPermissions(channel);
-		if (channelId === interaction.channelId) return Boolean(interaction.memberPermissions?.has(required));
+		if (channelId === interaction.channelId && userId === interaction.user.id) return Boolean(interaction.memberPermissions?.has(required));
 		// Cached members might be outdated, because the bot doesn't receive changes of their roles
-		const member = await channel.guild.members.fetch({ user: interaction.user.id, force: true });
+		const member = await channel.guild.members.fetch({ user: userId, force: true });
 		return channel.permissionsFor(member).has(required);
 	} catch (err) {
 		if (isPermanentError(err)) return false;

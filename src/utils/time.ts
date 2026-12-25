@@ -2,7 +2,7 @@ import * as chrono from 'chrono-node';
 import { DEFAULT_REMINDER_CONTENT, MAX_REMINDER_LENGTH } from './constants';
 import { ParsedReminder, Recurrence } from './DBTypes';
 import { truncate } from './functions';
-import { convertDays, DAY_TIMES, findRecurrence, fromWallTime, getFirstOccurrence, RecurrencePhrase, toWallTime, WallTime } from './recurrence';
+import { convertDays, DAY_TIMES, findRecurrence, fromWallTime, getFirstOccurrence, getRecurrenceTime, RecurrencePhrase, toWallTime, WallTime } from './recurrence';
 
 export type ParseError = 'no-date' | 'past' | 'too-often' | 'end-date' | 'unclear-repeat';
 export type ParseResult = { reminder: ParsedReminder, error?: undefined } | { reminder?: undefined, error: ParseError };
@@ -81,7 +81,10 @@ function findDate(input: string, timezone: string, now: Date) {
 		const shifted = parseWithOffset(input, now, offsetNow + 60)?.date();
 		const isWallClockTime = shifted?.getTime() !== date.getTime();
 		if (isWallClockTime) {
-			date = new Date(date.getTime() + (offsetNow - offsetThen) * 60_000);
+			const corrected = new Date(date.getTime() + (offsetNow - offsetThen) * 60_000);
+			// If the clocks skip this time, use the later one (2:30 -> 3:30)
+			const exists = getTimezoneOffset(timezone, corrected) === offsetThen;
+			date = exists || corrected > date ? corrected : date;
 		}
 	}
 
@@ -169,13 +172,15 @@ function parseRecurringReminder(phrase: RecurrencePhrase, timezone: string, now:
 	const writtenTimezone = found?.timezone ?? timezone;
 	const reminderDate = getFirstOccurrence(phrase, found, writtenTimezone, now);
 	if (reminderDate <= now) return { error: 'past' };
-	return {
-		reminder: {
-			reminderContent: getContent(phrase.rest, found),
-			reminderDate,
-			recurrence: { ...convertDays(phrase.rule, writtenTimezone, timezone, reminderDate), anchor: reminderDate, timezone },
-		},
-	};
+	const recurrence: Recurrence = { ...convertDays(phrase.rule, writtenTimezone, timezone, reminderDate), anchor: reminderDate, timezone };
+
+	// Remember the actual time if the clocks skip it on the first day, otherwise all others would be off as well
+	if (writtenTimezone === timezone && phrase.rule.unit !== 'minute' && phrase.rule.unit !== 'hour') {
+		const time = getRecurrenceTime(phrase, found);
+		const first = toWallTime(reminderDate, timezone);
+		if (first.hour !== time.hour || first.minute !== time.minute) recurrence.time = time;
+	}
+	return { reminder: { reminderContent: getContent(phrase.rest, found), reminderDate, recurrence } };
 }
 
 /**

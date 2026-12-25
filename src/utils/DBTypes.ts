@@ -10,6 +10,8 @@ export interface Recurrence {
   anchor: Date;
   // Clock times should stay the same if the clocks change
   timezone: string;
+  // Only set if the clocks skip this time on the day of the anchor, which is an hour off in that case
+  time?: { hour: number, minute: number };
 }
 
 export interface CreateReminder {

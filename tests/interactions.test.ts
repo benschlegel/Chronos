@@ -20,7 +20,8 @@ beforeEach(() => {
 async function handle(interaction: any) {
 	const start = discord.requests.length;
 	await handleBotInteraction(interaction);
-	const [first, ...followUps] = discord.requests.slice(start);
+	// Permissions might be looked up first
+	const [first, ...followUps] = discord.requests.slice(start).filter(request => request.method !== 'GET');
 	return { type: first.body.type, data: first.body.data, followUps: followUps.map(request => request.body) };
 }
 
@@ -159,6 +160,18 @@ describe('buttons', () => {
 
 		await handle(discord.button(`cancel-reminder:${ _id }`, { userId: BOB }));
 		expect(await findReminderById(_id)).toMatchObject({ receiverIds: [ALICE], isComplete: false });
+	});
+
+	test('joining only switches to the channel if the owner is allowed to write there', async () => {
+		const allowed = await addReminder();
+		await handle(discord.button(`add-remindee:${ allowed._id }`, { userId: BOB }));
+		expect(await findReminderById(allowed._id)).toMatchObject({ receiverIds: [ALICE, BOB], sendInOriginalChannel: true });
+
+		// The guild is owned by alice, who is allowed to write everywhere. The permissions of whoever joins don't matter.
+		const denied = await addReminder({ channelId: LOCKED_CHANNEL, receiverIds: [BOB] });
+		const { data } = await handle(discord.button(`add-remindee:${ denied._id }`, { userId: ALICE }));
+		expect(JSON.stringify(data.embeds)).toContain('Via DM');
+		expect(await findReminderById(denied._id)).toMatchObject({ receiverIds: [BOB, ALICE], sendInOriginalChannel: false });
 	});
 
 	test('delivery can be toggled, if the bot is allowed to post', async () => {

@@ -46,6 +46,16 @@ describe('parsing recurring reminders', () => {
 		['gym every monday and every thursday at 6pm', 'gym', 'every Monday and Thursday', '2026-12-28T17:00'],
 		['standup every monday to friday at 8am', 'standup', 'every weekday', '2026-12-28T07:00'],
 		['drink water every 30 min', 'drink water', 'every 30 minutes', '2026-12-25T12:30'],
+		['drink water every 2h', 'drink water', 'every 2 hours', '2026-12-25T14:00'],
+		['drink water every 90min', 'drink water', 'every 90 minutes', '2026-12-25T13:30'],
+		['drink water every 30m', 'drink water', 'every 30 minutes', '2026-12-25T12:30'],
+		['water plants every 3d at 8pm', 'water plants', 'every 3 days', '2026-12-25T19:00'],
+		['clean every 2w', 'clean', 'every 2 weeks', '2026-12-26T08:00'],
+		['take vitamins daily at 9am', 'take vitamins', 'every day', '2026-12-26T08:00'],
+		['daily at 9am take vitamins', 'take vitamins', 'every day', '2026-12-26T08:00'],
+		['standup weekly on monday at 9am', 'standup', 'every week', '2026-12-28T08:00'],
+		['pay rent monthly on the 1st', 'pay rent', 'every month', '2027-01-01T08:00'],
+		['water plants weekly', 'water plants', 'every week', '2026-12-26T08:00'],
 		// The duration isn't the date
 		['meditate every day for 10 minutes at 7am', 'meditate for 10 minutes', 'every day', '2026-12-26T06:00'],
 		// Not an end date
@@ -60,6 +70,10 @@ describe('parsing recurring reminders', () => {
 	test('does not affect other reminders', () => {
 		expect(parse('call everyone tomorrow at 9am')).toEqual(['call everyone', undefined, '2026-12-26T08:00']);
 		expect(parse('read every page tomorrow at 9am')).toEqual(['read every page', undefined, '2026-12-26T08:00']);
+		expect(parse('thank every 3 members tomorrow at 9am')).toEqual(['thank every 3 members', undefined, '2026-12-26T08:00']);
+		expect(parse('join the daily tomorrow at 9am')).toEqual(['join the daily', undefined, '2026-12-26T08:00']);
+		expect(parse('join the daily at 3pm')).toEqual(['join the daily', undefined, '2026-12-25T14:00']);
+		expect(parse('buy monthly pass tomorrow at 9am')).toEqual(['buy monthly pass', undefined, '2026-12-26T08:00']);
 		expect(parse('weekly report tomorrow at 9am')).toEqual(['weekly report', undefined, '2026-12-26T08:00']);
 	});
 
@@ -71,12 +85,16 @@ describe('parsing recurring reminders', () => {
 	test.each([
 		'x every first monday of the month at 9am', 'x every second monday of the month', 'x on the last friday of every month', 'x on the 1st and 15th of every month',
 		'x every 15th', 'x every few days', 'x every january', 'x every monday at 9 and every thursday at 10',
+		'x every 1.5h', 'x every 1.5 hours', 'x every 1h30m', 'x every two and a half hours', 'x every hour and a half', 'x every 2 and a half hours',
+		'x every monday or tuesday at 9', 'x every weekday or saturday', 'x every day except sunday at 9', 'x every day at 9 except on sundays', 'x every day but friday', 'x daily except weekends',
+		'x twice daily', 'x bi-weekly on monday',
 	])('%s is rejected', input => {
 		expect(parseReminder(input, VIENNA, NOW).error).toBe('unclear-repeat');
 	});
 
 	test('rejects reminders that repeat too often', () => {
 		expect(parseReminder('spam every minute', VIENNA, NOW).error).toBe('too-often');
+		expect(parseReminder('spam every 5m', VIENNA, NOW).error).toBe('too-often');
 		expect(parseReminder('spam every 0 days', VIENNA, NOW).error).toBe('too-often');
 	});
 
@@ -90,6 +108,17 @@ describe('next occurrence', () => {
 	test('keeps the clock time if the clocks change', () => {
 		expect(occurrences({ unit: 'day' }, '2027-03-27T08:00:00Z', 3)).toEqual(['2027-03-27T08:00', '2027-03-28T07:00', '2027-03-29T07:00']);
 		expect(occurrences({ unit: 'day' }, '2027-10-30T07:00:00Z', 3)).toEqual(['2027-10-30T07:00', '2027-10-31T08:00', '2027-11-01T08:00']);
+	});
+
+	test.each([
+		[VIENNA, '2027-03-27T12:00:00Z', ['2027-03-28T01:30', '2027-03-29T00:30', '2027-03-30T00:30']],
+		['America/New_York', '2027-03-13T17:00:00Z', ['2027-03-14T07:30', '2027-03-15T06:30', '2027-03-16T06:30']],
+	])('a time that is skipped on the first day only affects that day (%s)', (timezone, now, expected) => {
+		const { reminder } = parseReminder('x every day at 2:30am', timezone, new Date(now));
+		const { anchor, ...rule } = reminder!.recurrence!;
+		expect(occurrences(rule, anchor.toISOString(), 3, timezone)).toEqual(expected);
+		// One-time reminders are moved forward as well
+		expect(parseReminder('x tomorrow at 2:30am', timezone, new Date(now)).reminder!.reminderDate).toEqual(anchor);
 	});
 
 	test('months keep the original day', () => {

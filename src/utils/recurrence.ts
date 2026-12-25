@@ -17,6 +17,9 @@ const EVERY = '\\b(?:every|each)\\s+';
 const ORDINAL = '\\d{1,3}(?:st|nd|rd|th)';
 const NUMBER_PATTERN = `(\\d{1,3}(?:st|nd|rd|th)?|${ Object.keys(NUMBERS).join('|') })`;
 const UNIT_PATTERN = '(min(?:ute)?|h(?:ou)?r|day|week|month|year)s?';
+// e.g. "every 2h" or "every 90min"
+const SHORT_UNIT_REGEX = new RegExp(`${ EVERY }(\\d{1,3})(?:([hmdw])|${ UNIT_PATTERN })\\b`, 'i');
+const SHORT_UNITS: Record<string, RecurrenceUnit> = { h: 'hour', m: 'minute', d: 'day', w: 'week' };
 const DAY_PATTERN = '(?:sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:days?)?';
 const DAY_SEPARATOR = '(?:\\s*(?:,|/|&|\\band\\b))+\\s*(?:(?:every|each|on)\\s+)?';
 const DAY_RANGE = `(${ DAY_PATTERN })\\s*(?:-|–|\\bto\\b|\\bthrough\\b)\\s*(${ DAY_PATTERN })`;
@@ -29,6 +32,10 @@ const TIME_OF_DAY_REGEX = /\b(?:every|each)\s+(morning|afternoon|evening|night)\
 const NTH_OF_MONTH_REGEX = /\b(?:every|each)\s+(\d{1,2})(?:st|nd|rd|th)\s+(?:day\s+)?of\s+(?:(?:the|each|every)\s+)?month\b/i;
 const DAY_OF_MONTH_REGEX = /\b(?:on\s+)?(?:the\s+(\d{1,2})(?:st|nd|rd|th)\b(?:\s+of\b)?|(\d{1,2})(?:st|nd|rd|th)\s+of(?=\s*$|\s{2}))/i;
 
+// "daily at 9am" repeats, but "weekly report tomorrow" and "join the daily at 9am" don't
+const ADVERB_REGEX = /(?<!\b(?:the|a|an|my|our|your|this|next)\s+)\b(twice\s+|(?:two|three|four|\d+)\s+times\s+|(?:bi|semi)-?)?(hourly|daily|weekly|monthly|yearly|annually)(?=\s*[,.!]?\s*$|\s*,?\s+(?:at|on|from|starting|beginning|until|till?|for|except|but|in\s+the|\d|noon|midnight)(?:\b|\d))/i;
+const ADVERB_UNITS: Record<string, RecurrenceUnit> = { hourly: 'hour', daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year', annually: 'year' };
+
 // Several days in addition to "every week" (e.g. "every week on monday and thursday")
 const WEEK_DAYS_REGEX = new RegExp(`(?:\\bon\\s+)?\\b(${ DAY_PATTERN }(?:${ DAY_SEPARATOR }${ DAY_PATTERN })+)\\b`, 'i');
 const WEEK_RANGE_REGEX = new RegExp(`(?:\\b(?:on|from)\\s+)?\\b${ DAY_RANGE }\\b`, 'i');
@@ -37,7 +44,15 @@ const WEEK_RANGE_REGEX = new RegExp(`(?:\\b(?:on|from)\\s+)?\\b${ DAY_RANGE }\\b
 const SECONDS_REGEX = /\b(?:every|each)\s+\d+\s*sec(?:ond)?s?\b/i;
 const NTH_WEEKDAY_REGEX = new RegExp(`\\b(?:first|second|third|fourth|fifth|last|${ ORDINAL })\\s+(?:${ DAY_PATTERN }|day|weekday|workday|weekend)\\b`, 'i');
 const OF_MONTH_REGEX = /^\s*(?:of|in)\s+(?:the|a|each|every)\s+month\b/i;
+const AND_A_HALF_REGEX = /^\s*and\s+a\s+half\b/i;
+// e.g. "every monday or tuesday"
+const OR_DAY_REGEX = new RegExp(`^\\s*,?\\s*or\\s+(?:(?:every|each|on)\\s+)?(?:${ DAY_PATTERN }|weekday|workday|weekend)s?\\b`, 'i');
+// e.g. "every day at 9 except on sundays"
+const EXCEPT_REGEX = new RegExp(`\\b(?:except|excluding|but|besides|without|apart\\s+from|other\\s+than)\\s+(?:(?:for|not|on|the)\\s+)*(?:${ DAY_PATTERN }|weekday|workday|weekend|holiday)s?\\b`, 'i');
 const UNCLEAR_REGEXES = [
+	// e.g. "every 1.5h", "every 1h30m" or "every two and a half hours"
+	new RegExp(`${ EVERY }\\d[\\d.,]*(?:[hmdw]|${ UNIT_PATTERN })(?:\\b|\\d)`, 'i'),
+	new RegExp(`${ EVERY }\\S+\\s+and\\s+a\\s+half\\b`, 'i'),
 	new RegExp(`${ EVERY }\\S+\\s+${ UNIT_PATTERN }\\b`, 'i'),
 	new RegExp(`${ EVERY }(?:first|third|fourth|fifth|last|few|couple|${ ORDINAL })\\s+(?:\\S+\\s+)?(?:${ UNIT_PATTERN }|${ DAY_PATTERN }|weekday|workday|weekend)\\b`, 'i'),
 	new RegExp(`${ EVERY }(?:${ ORDINAL }|quarter|fortnight|jan(?:uary)?|feb(?:ruary)?|march|april|june|july|august|sept(?:ember)?|october|november|december)\\b`, 'i'),
@@ -62,11 +77,18 @@ export function toWallTime(date: Date, timezone: string): WallTime {
 	return { year: local.getUTCFullYear(), month: local.getUTCMonth(), day: local.getUTCDate(), hour: local.getUTCHours(), minute: local.getUTCMinutes() };
 }
 
-/** Values may overflow (e.g. day 32), just like for the Date constructor */
+/**
+ * Values may overflow (e.g. day 32), just like for the Date constructor.
+ * Times that are skipped if the clocks change are moved forward (2:30 -> 3:30), the first one is used if they exist twice.
+ */
 export function fromWallTime({ year, month, day, hour, minute }: WallTime, timezone: string) {
 	const utc = Date.UTC(year, month, day, hour, minute);
-	const guess = utc - getTimezoneOffset(timezone, new Date(utc)) * 60_000;
-	return new Date(utc - getTimezoneOffset(timezone, new Date(guess)) * 60_000);
+	const [before, after] = [-DAY_MS, DAY_MS].map(distance => {
+		const offset = getTimezoneOffset(timezone, new Date(utc + distance));
+		const date = new Date(utc - offset * 60_000);
+		return { date, exists: getTimezoneOffset(timezone, date) === offset };
+	});
+	return !before.exists && after.exists ? after.date : before.date;
 }
 
 const getWeekday = ({ year, month, day }: WallTime) => new Date(Date.UTC(year, month, day)).getUTCDay();
@@ -119,10 +141,16 @@ export function findRecurrence(input: string): RecurrencePhrase | 'too-often' | 
 		dayOfMonth = Number(match[1]);
 	} else if ((match = UNIT_REGEX.exec(input))) {
 		rule = { unit: parseUnit(match[2]), interval: parseInterval(match[1]) };
+	} else if ((match = SHORT_UNIT_REGEX.exec(input))) {
+		rule = { unit: match[2] ? SHORT_UNITS[match[2].toLowerCase()] : parseUnit(match[3]), interval: Number(match[1]) };
 	} else if ((match = DAY_RANGE_REGEX.exec(input))) {
 		rule = { unit: 'week', interval: 1, days: findDayRange(match[1], match[2]) };
 	} else if ((match = DAYS_REGEX.exec(input))) {
 		rule = { unit: 'week', interval: parseInterval(match[1]), days: findDays(match[2]) };
+	} else if ((match = ADVERB_REGEX.exec(input))) {
+		// e.g. "twice daily" or "bi-weekly"
+		if (match[1]) return 'unclear-repeat';
+		rule = { unit: ADVERB_UNITS[match[2].toLowerCase()], interval: 1 };
 	} else if (SECONDS_REGEX.test(input)) {
 		return 'too-often';
 	} else {
@@ -130,8 +158,9 @@ export function findRecurrence(input: string): RecurrencePhrase | 'too-often' | 
 	}
 
 	if (rule.interval < 1 || (rule.unit === 'minute' && rule.interval < MIN_REPEAT_MINUTES)) return 'too-often';
-	// e.g. "every second monday of the month"
-	if (OF_MONTH_REGEX.test(input.slice(match.index + match[0].length))) return 'unclear-repeat';
+	// e.g. "every second monday of the month" or "every hour and a half"
+	const following = input.slice(match.index + match[0].length);
+	if (OF_MONTH_REGEX.test(following) || AND_A_HALF_REGEX.test(following) || OR_DAY_REGEX.test(following) || EXCEPT_REGEX.test(following)) return 'unclear-repeat';
 
 	let rest = cut(input, match);
 
@@ -177,25 +206,30 @@ export function convertDays(rule: RecurrenceRule, from: string, to: string, date
 	return { ...rule, days: rule.days.map(day => (day + shift) % 7).sort() };
 }
 
+type FoundDate = { wall: WallTime, hasDate: boolean, hasTime: boolean, dayTime?: number, date: Date };
+
+/**
+ * Returns the clock time of a recurring reminder
+ */
+export function getRecurrenceTime({ defaultTime }: RecurrencePhrase, found?: FoundDate) {
+	if (found?.hasTime) return { hour: found.wall.hour, minute: found.wall.minute };
+	// e.g. "every friday afternoon"
+	if (found?.dayTime !== undefined) return { hour: found.dayTime, minute: 0 };
+	return defaultTime ?? { hour: DEFAULT_HOUR, minute: 0 };
+}
+
 /**
  * Calculates when a recurring reminder is due for the first time
  * @param found date that was found in the rest of the phrase
  */
-export function getFirstOccurrence(phrase: RecurrencePhrase, found: { wall: WallTime, hasDate: boolean, hasTime: boolean, dayTime?: number, date: Date } | undefined, timezone: string, now: Date) {
-	const { rule, defaultTime, dayOfMonth } = phrase;
+export function getFirstOccurrence(phrase: RecurrencePhrase, found: FoundDate | undefined, timezone: string, now: Date) {
+	const { rule, dayOfMonth } = phrase;
 	if (rule.unit === 'minute' || rule.unit === 'hour') {
 		return found?.date ?? new Date(now.getTime() + rule.interval * (rule.unit === 'hour' ? 60 : 1) * 60_000);
 	}
 
 	const today = toWallTime(now, timezone);
-	let time = defaultTime ?? { hour: DEFAULT_HOUR, minute: 0 };
-	if (found?.hasTime) {
-		time = { hour: found.wall.hour, minute: found.wall.minute };
-	} else if (found?.dayTime !== undefined) {
-		// e.g. "every friday afternoon"
-		time = { hour: found.dayTime, minute: 0 };
-	}
-	const start = { ...(found?.hasDate ? found.wall : today), ...time };
+	const start = { ...(found?.hasDate ? found.wall : today), ...getRecurrenceTime(phrase, found) };
 
 	if (dayOfMonth) {
 		for (let i = 0; ; i++) {
@@ -228,7 +262,7 @@ export function getNextOccurrence(recurrence: Recurrence, after: Date): Date {
 		return new Date(anchor.getTime() + (Math.floor((after.getTime() - anchor.getTime()) / step) + 1) * step);
 	}
 
-	const start = toWallTime(anchor, timezone);
+	const start = { ...toWallTime(anchor, timezone), ...recurrence.time };
 
 	if (unit === 'week' && days) {
 		// Weeks start on monday
