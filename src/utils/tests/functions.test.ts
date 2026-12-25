@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { formatDate, hoursToMs, minutesToMs, msToMHDMY, secondsToMs } from '../functions';
+import { formatDate, getEmojiFromIndex, hoursToMs, minutesToMs, msToMHDMY, secondsToMs, stringify, truncate } from '../functions';
 
 // TODO: use test.each
 describe('time converstion', () => {
@@ -45,5 +45,22 @@ describe('time converstion', () => {
 			const date = new Date(8.64e15 + 1);
 			expect(formatDate(date)).toBe('Invalid Date');
 		});
+	});
+});
+
+describe('text helpers', () => {
+	test.each([[0, '1️⃣'], [8, '9️⃣'], [9, '1️⃣0️⃣'], [10, '1️⃣1️⃣'], [19, '2️⃣0️⃣']])('getEmojiFromIndex(%i) to be %s', (index, emoji) => {
+		expect(getEmojiFromIndex(index)).toBe(emoji);
+	});
+
+	test('stringify keeps error messages and handles undefined', () => {
+		expect(stringify(new TypeError('some "error"'))).toContain('TypeError: some');
+		expect(stringify(undefined)).toBe('undefined');
+	});
+
+	test('truncate respects the limit and does not split emojis', () => {
+		expect(truncate('short', 5)).toBe('short');
+		expect(truncate('too long', 5)).toBe('too…');
+		expect(truncate('abc😀def', 5)).toBe('abc…');
 	});
 });
