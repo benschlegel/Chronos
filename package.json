@@ -1,39 +1,37 @@
 {
-  "name": "choice-bot",
-  "version": "1.0.0",
+  "name": "chronos",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
   "main": "./src/index.ts",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "scripts": {
     "start": "bun --env-file=.env.development src/index.ts",
     "bot": "bun --env-file=.env src/index.ts",
-    "addToDB": "node --loader ts-node/esm src/scripts/reminders.ts",
-    "build": "esbuild src/index.ts --bundle --platform=node --outfile=build/index.js",
-    "test": "vitest",
-    "coverage": "vitest run --coverage"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
   },
   "dependencies": {
-    "chalk": "^5.3.0",
-    "chrono-node": "^2.7.5",
-    "croner": "^8.0.2",
-    "discord.js": "^14.14.1",
-    "fastify": "^4.26.2",
-    "mongodb": "^6.6.0",
-    "prom-client": "^15.1.2",
-    "ts-node": "^10.9.2"
+    "chalk": "^6.0.1",
+    "chrono-node": "^2.10.3",
+    "croner": "^11.2.1",
+    "discord.js": "^14.29.0",
+    "mongodb": "^8.0.0",
+    "prom-client": "^15.1.3"
   },
   "devDependencies": {
-    "@types/bun": "latest",
-    "@types/node": "^18.13.0",
-    "@typescript-eslint/eslint-plugin": "^5.47.1",
-    "@typescript-eslint/parser": "^5.47.1",
-    "@vitest/coverage-v8": "^1.6.0",
-    "@vitest/ui": "^1.6.0",
-    "bun-types": "^1.1.10",
-    "esbuild": "^0.20.2",
-    "eslint": "^8.31.0",
-    "mongodb-memory-server": "^9.2.0",
-    "typescript": "^4.9.4",
-    "vite": "^5.2.11",
-    "vitest": "^1.6.0"
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.1.1",
+    "@types/bun": "^1.5.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "mongodb-memory-server": "^12.1.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }
