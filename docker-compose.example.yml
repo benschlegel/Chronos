@@ -1,0 +1,23 @@
+# Copy this file to docker-compose.yml, then run "docker compose up -d --build"
+services:
+  chronos:
+    build: .
+    container_name: chronos
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Uses the (initially empty) database below. Remove this line to use the MONGO_URI of your .env, e.g. to keep existing reminders
+      - MONGO_URI=mongodb://mongo:27017
+      - TZ=Europe/Vienna
+    depends_on:
+      - mongo
+
+  mongo:
+    image: mongo:8
+    container_name: chronos-mongo
+    restart: unless-stopped
+    volumes:
+      - chronos-data:/data/db
+
+volumes:
+  chronos-data:

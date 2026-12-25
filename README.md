@@ -10,69 +10,83 @@
 
 ## Usage
 
-*This project is a work in progress, not fully functional yet*
+| Command | What it does |
+| --- | --- |
+| `/remindme` | Creates a reminder, e.g. `call mom tomorrow at 9am`. Previews the date while you type and suggests times if there is none. |
+| `/remindme` with *every* | Repeats a reminder, e.g. `standup every weekday at 9:30`, `pay rent on the 1st of every month` or `drink water every 2 hours`. |
+| `/list-reminders` | Shows your reminders (only visible to you). Pick one to edit or cancel it. |
+| `/show-reminder` | Search for a single reminder to edit or cancel it. |
+| `/timezone` | Sets your timezone, so "9am" means *your* 9am. |
+| `/daily-summary` | `show` lists what's coming up, `enable` sends it via DM every day (off by default), `disable` stops it. |
+| `/server-settings` | For members with *Manage Server*: a default channel for reminders, and who can mention roles. |
+| Right-click a message → Apps → **Remind me about this** | Creates a private reminder that links to the message. |
+| Direct message | Just write `stretch in 45 minutes` to the bot, no command required. |
 
-## Project structure
+Reminders can be snoozed once they're due. Others can join reminders in a channel using *Remind me as well*.
 
-This project uses [bun](https://bun.sh/) as a runtime and package manager. This has the benefit that `.ts` files can be run natively without need for a compilation step. It can also be run as a docker container (assuming you provide valid environment variables).
+Repeating reminders don't have an end date, cancel them once you're done. If several people were reminded in a channel, only the creator can remove the message using *Done*.
 
-## Dev setup
+Reminders can only be sent in channels you're allowed to write in, or in the default channel of the server. If a reminder can't be sent in its channel, it's sent via DM instead (and the other way around if someone has DMs disabled, without revealing private reminders). Temporary outages are retried for up to 24 hours.
 
-First, make sure you have [bun](https://bun.sh/docs/installation) installed. The easiest way to do this is via npm, but alternative ways are provided in the [docs](https://bun.sh/docs/installation).
+## Setup
 
-```bash
-npm install -g bun
-```
+This project uses [bun](https://bun.sh/) (1.3 or newer) as a runtime and package manager, `.ts` files run without a compilation step. You also need a MongoDB server (4.4 or newer).
 
-Next, install the dependencies using
+### 1. Discord application
 
+Create an application in the [developer portal](https://discord.com/developers/applications), then go through these pages:
+
+1. **General Information:** upload `images/icon.png` as icon and add a description.
+2. **Installation:** enable *User Install* and *Guild Install*, and use the *Discord Provided Link*. Default install settings:
+   - User Install: `applications.commands`
+   - Guild Install: `applications.commands` and `bot`, with the permissions View Channels, Send Messages, Send Messages in Threads and Embed Links. Add *Mention Everyone* if reminders should be able to mention roles.
+3. **Bot:** upload `images/icon.png` as avatar and `images/banner.png` as banner, then copy the token (*Reset Token*). No privileged intents are required.
+
+Open the install link to add the bot to a server or to your account. If it's only installed to your account, reminders are always private and sent via DM.
+
+### 2. Environment
+
+Copy `.env.example` to `.env.development` (used by `bun start`) and/or `.env` (used by `bun run bot`) and fill in the values.
+
+| Key              | Value                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| TOKEN            | Discord token for your bot                                                            |
+| MONGO_URI        | Valid URI hosting a mongodb instance                                                  |
+| DEV              | (Optional) set "true" in `.env.development` to use a separate dev db, never in `.env` |
+| DEFAULT_TIMEZONE | (Optional) timezone for users that haven't used `/timezone`, defaults to the host's   |
+| METRICS_PORT     | (Optional) enables prometheus metrics (`/metrics`) on this port                       |
+| DEBUG            | (Optional) set "true" to log discord.js debug information                             |
+
+### 3. Start
 
 ```bash
 bun install
+bun start        # development, uses .env.development
+bun run bot      # production, uses .env
 ```
 
-To start the project in dev mode, you can now run
+Commands are registered automatically when the bot starts.
+
+To run the bot and its database using docker, copy `docker-compose.example.yml` to `docker-compose.yml`, create a `.env` and run `docker compose up -d --build`. This starts with an empty database. If you already have one, remove `MONGO_URI` from `docker-compose.yml` to use the one in your `.env`.
+
+## Development
 
 ```bash
-bun start
+bun run test       # uses a temporary database, downloads MongoDB on first use
+bun run typecheck
+bun run lint
 ```
 
-If this throws a `permission denied` error for you, check the [Common issues](#common-issues) section.
-
-You should now see the bot come online and start logging to the console:
-
-To start the bot using the production environment, you can run
-
-```bash
-bun run bot
-```
-
-### Environment
-
-To set up your bot, Chronos uses environment variables. Using bun, those can be read by creating a `.env` and `.env.development` in the root folder of the project. The following environment variables should be set to make sure the bot is working:
-
-| Key       | Value                                        |
-| --------- | -------------------------------------------  |
-| TOKEN     | Discord token for your bot                   |
-| CLIENT_ID | Discord bot client id                        |
-| MONGO_URI | Valid URI hosting a mongodb instance         |
-| DEV       | (Optional) set "true" to use separate dev db |
-
-More information can be found on how to set up the `.env` files can be found in the [bun docs](https://bun.sh/docs/runtime/env#setting-environment-variables).
-
-## Tests
-
-_coming soon_
-
+The tests in `tests/` run the real discord.js and only replace its HTTP requests, so no token is required.
 
 ## Common issues
 
 ### Permission denied
-If you get an `EACCES: permission denied 0.0.0.0:80` error like shown below, you're experiencing a Unix issue where non-priviledged users can't listen to reserved ports.
+This only affects you if you set `METRICS_PORT` to a port below 1024. If you get an `EACCES: permission denied 0.0.0.0:80` error like shown below, you're experiencing a Unix issue where non-priviledged users can't listen to reserved ports. The bot keeps running, but without metrics.
 
 ![Image showing error](images/docs/permission-denied.png)
 
-To fix this, you can either run as sudo (not recommended)
+To fix this, use a higher port, run as sudo (not recommended)
 
 ```shell
 sudo bun start
