@@ -1,5 +1,5 @@
-import { logTrace } from 'src/utils/logHelpers';
-import { client } from '../index';
+import { logTrace } from '../utils/logHelpers';
+import { client } from '../client';
 import { Status } from 'discord.js';
 
 export function checkWsStatus() {

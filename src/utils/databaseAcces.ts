@@ -1,26 +1,42 @@
-import { MongoClient, WithId } from 'mongodb';
-import { MAX_ITEMS_PER_PAGE } from './functions';
-import { CreateReminder, DummyCreateReminder, Userbase } from './DBTypes';
+import { Filter, MongoClient, UpdateFilter, WithId } from 'mongodb';
+import { config } from '../config';
+import { MAX_ITEMS_PER_PAGE, MAX_RECEIVERS } from './constants';
+import { CreateReminder, GuildSettings, ParsedReminder, Userbase, UserSettings } from './DBTypes';
 
-const REMINDER_TEST_CONTENT = 'TEST_DELETE';
-
-let useDevDatabase = false;
-if (globalThis.process.env.DEV && globalThis.process.env.DEV === 'true') {
-	useDevDatabase = true;
-}
-
-const uri = globalThis.process.env.MONGO_URI;
-export const dbName = !useDevDatabase ? 'Chronos' : 'Chronos-Dev';
+export const dbName = !config.isDev ? 'Chronos' : 'Chronos-Dev';
 export const collectionNameReminders = 'reminders';
 export const collectionNameMetrics = 'metrics';
+export const collectionNameUsers = 'users';
+export const collectionNameGuilds = 'guilds';
 const userbaseID = 'userbase';
 
-// Use connect method to connect to the server
-const dbClient = new MongoClient(uri);
+// How long finished reminders are kept, so they can still be snoozed or restored
+const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
+const dbClient = new MongoClient(config.mongoUri, { serverSelectionTimeoutMS: 10_000 });
 
 const database = dbClient.db(dbName);
 const reminderCollection = database.collection<CreateReminder>(collectionNameReminders);
 const metricCollection = database.collection<Userbase>(collectionNameMetrics);
+const userCollection = database.collection<UserSettings>(collectionNameUsers);
+const guildCollection = database.collection<GuildSettings>(collectionNameGuilds);
+
+/**
+ * Connects to the database, throws if it can't be reached
+ */
+export async function connectDatabase() {
+	await dbClient.connect();
+	await database.command({ ping: 1 });
+	await reminderCollection.createIndexes([
+		{ key: { isComplete: 1, reminderDate: 1 } },
+		{ key: { receiverIds: 1, isComplete: 1, reminderDate: 1 } },
+	]);
+	await userCollection.createIndex({ 'summary.nextAt': 1 }, { sparse: true });
+}
+
+export async function closeDatabase() {
+	await dbClient.close();
+}
 
 export async function createReminder(reminder: CreateReminder): Promise<string> {
 	const result = await reminderCollection.insertOne(reminder);
@@ -28,86 +44,160 @@ export async function createReminder(reminder: CreateReminder): Promise<string> 
 }
 
 /**
- * Deletes all reminders where `{isComplete: true}`
+ * Deletes a reminder that couldn't be confirmed to the user
  */
-export async function deleteOldReminders() {
-	reminderCollection.deleteMany({ isComplete: true });
+export async function deleteReminder(id: string) {
+	await reminderCollection.deleteOne({ _id: id });
 }
 
 /**
- * Deletes all reminders by id
- * @param ids all reminder ids to be deleted
- * @returns DeleteResult
+ * Deletes reminders that were completed a while ago
  */
-export async function deleteReminders(ids: string[]) {
-	return reminderCollection.deleteMany({ _id: { $in: ids } });
+export async function deleteOldReminders(now = new Date()) {
+	return reminderCollection.deleteMany({
+		isComplete: true,
+		$or: [
+			{ completedAt: { $lte: new Date(now.getTime() - RETENTION_MS) } },
+			// Completed before v2
+			{ completedAt: { $exists: false } },
+		],
+	});
 }
 
-export async function findDueReminders() {
-	// Get current timestamp
-	const now = new Date();
-	return await reminderCollection.find({ reminderDate: { $lte: now }, isComplete: false }).toArray();
+export async function findDueReminders(now = new Date()) {
+	return reminderCollection.find({ reminderDate: { $lte: now }, isComplete: false }, { sort: { reminderDate: 'asc' } }).toArray();
 }
 
 export async function findReminderById(id: string) {
-	return await reminderCollection.findOne({ _id: id });
+	return reminderCollection.findOne({ _id: id });
 }
 
-export async function setRemindersDone(ids: string[]) {
-	reminderCollection.updateMany(
-		{ _id: { $in: ids } },
-		{ $set: { isComplete: true } },
-	);
-}
-
-export async function setReminderDone(id: string) {
-	reminderCollection.updateOne(
-		{ _id: id },
-		{ $set: { isComplete: true } },
-	);
-}
-
-export async function isUserReminderParticipant(reminderId: string, userId: string) {
-	// Check if doc (by id) contains the user
-	const doc = await reminderCollection.findOne(
-		{ _id: reminderId, receiverIds: userId },
-	);
-
-	// Could be cleaner if count works on findOne
-	if (!doc) {
-		return false;
-	} else {
-		return true;
-	}
-}
-
-export async function removeUserFromReminder(reminderId: string, userId: string) {
+/**
+ * Completes a reminder, unless it was moved to another date while it was being sent
+ */
+export async function setReminderDone({ _id, reminderDate }: CreateReminder) {
 	await reminderCollection.updateOne(
-		{ _id: reminderId },
-		{ $pull: { receiverIds: userId } },
+		{ _id, reminderDate },
+		{ $set: { isComplete: true, completedAt: new Date() } },
 	);
 }
 
-// Could be reworked to check if [0] equals in queue condition and count results
-export async function isUserReminderOwner(reminderId: string, userId: string) {
-	const doc = await reminderCollection.findOne(
-		{ _id: reminderId },
+/**
+ * Sets the next date of a recurring reminder, unless it was changed while it was being sent
+ */
+export async function rescheduleReminder(reminder: CreateReminder, nextDate: Date) {
+	await reminderCollection.updateOne(
+		{ _id: reminder._id, isComplete: false, reminderDate: reminder.reminderDate },
+		{ $set: { reminderDate: nextDate }, $unset: { deliveredTo: '' } },
 	);
-
-	// user is the owner, if he is the first entry in receivers array
-	return doc?.receiverIds[0] === userId;
 }
 
-export async function addReceiverToReminder(_id: string, receiverId: string) {
-	// Find reminder by id and add receiver
+export async function addDeliveredReceivers({ _id, reminderDate }: CreateReminder, userIds: string[]) {
+	await reminderCollection.updateOne({ _id, reminderDate }, { $addToSet: { deliveredTo: { $each: userIds } } });
+}
+
+// The user is the owner, if they are the first entry in the receivers array
+const activeAndOwnedBy = (id: string, userId: string): Filter<CreateReminder> => ({ _id: id, 'receiverIds.0': userId, isComplete: false });
+
+/**
+ * The following functions return the updated reminder,
+ * or null if the reminder isn't active anymore or the user isn't allowed to change it
+ */
+export async function cancelOwnedReminder(id: string, userId: string) {
+	return reminderCollection.findOneAndUpdate(
+		activeAndOwnedBy(id, userId),
+		{ $set: { isComplete: true, isCanceled: true, completedAt: new Date() } },
+		{ returnDocument: 'after' },
+	);
+}
+
+export async function restoreReminder(id: string, userId: string) {
+	return reminderCollection.findOneAndUpdate(
+		{ _id: id, 'receiverIds.0': userId, isCanceled: true, reminderDate: { $gt: new Date() } },
+		{ $set: { isComplete: false }, $unset: { isCanceled: '', completedAt: '' } },
+		{ returnDocument: 'after' },
+	);
+}
+
+export async function updateReminder(id: string, userId: string, changes: ParsedReminder) {
+	return reminderCollection.findOneAndUpdate(
+		activeAndOwnedBy(id, userId),
+		{
+			$set: { reminderContent: changes.reminderContent, reminderDate: changes.reminderDate, ...(changes.recurrence && { recurrence: changes.recurrence }) },
+			$unset: { deliveredTo: '', ...(!changes.recurrence && { recurrence: '' }) },
+		},
+		{ returnDocument: 'after' },
+	);
+}
+
+/**
+ * Updates the 'sendInOriginalChannel' attribute
+ * e.g. {sendInOriginalChannel: true} => {sendInOriginalChannel: false}
+ */
+export async function toggleReminderDelivery(id: string, userId: string) {
+	return reminderCollection.findOneAndUpdate(
+		activeAndOwnedBy(id, userId),
+		[{ $set: { sendInOriginalChannel: { $not: ['$sendInOriginalChannel'] } } }],
+		{ returnDocument: 'after' },
+	);
+}
+
+export async function addReceiverToReminder(id: string, receiverId: string) {
 	// Also switch sendInOriginalChannel to true as a default value, if there are multiple receivers
-	const update = await reminderCollection.updateOne(
-		{ _id: _id },
+	return reminderCollection.findOneAndUpdate(
+		{ _id: id, isComplete: false, receiverIds: { $ne: receiverId }, [`receiverIds.${ MAX_RECEIVERS - 1 }`]: { $exists: false } },
 		{
 			$addToSet: { receiverIds: receiverId },
 			$set: { sendInOriginalChannel: true },
-		});
-	return update.modifiedCount;
+		},
+		{ returnDocument: 'after' },
+	);
+}
+
+export async function removeUserFromReminder(id: string, userId: string) {
+	return reminderCollection.findOneAndUpdate(
+		{ _id: id, isComplete: false, receiverIds: userId, 'receiverIds.0': { $ne: userId } },
+		{ $pull: { receiverIds: userId } },
+		{ returnDocument: 'after' },
+	);
+}
+
+/**
+ * Gets all active reminders for a specified user
+ * @param id id of the user
+ * @return array of all found reminders for the specified user
+ */
+export async function getAllUserReminders(id: string) {
+	return reminderCollection.find(
+		{ receiverIds: id, isComplete: false },
+		{ sort: { reminderDate: 'asc' } },
+	).toArray();
+}
+
+/**
+ * Returns the amount of globally active documents
+ */
+export async function getGlobalActiveDocuments() {
+	return reminderCollection.countDocuments({ isComplete: false });
+}
+
+/**
+ * Get a page of all user reminders (used in /list-reminders, pagination)
+ * @param pageIndex index of the page to get (starting at 1), gets clamped to the available pages
+ * @param userId which user to get reminders
+ */
+export async function getUserRemindersPage(pageIndex: number, userId: string): Promise<{ reminders: WithId<CreateReminder>[], page: number, maxPages: number, total: number }> {
+	const filter = { receiverIds: userId, isComplete: false };
+	const total = await reminderCollection.countDocuments(filter);
+	const maxPages = Math.max(1, Math.ceil(total / MAX_ITEMS_PER_PAGE));
+	const page = Math.min(Math.max(1, pageIndex), maxPages);
+
+	const reminders = await reminderCollection
+		.find(filter, { sort: { reminderDate: 'asc' } })
+		.skip((page - 1) * MAX_ITEMS_PER_PAGE)
+		.limit(MAX_ITEMS_PER_PAGE)
+		.toArray();
+	return { reminders, page, maxPages, total };
 }
 
 /**
@@ -118,148 +208,83 @@ export async function addReceiverToReminder(_id: string, receiverId: string) {
 export async function addToUserbase(id: string) {
 	return metricCollection.updateOne(
 		{ _id: userbaseID },
-		{
-			$addToSet: { ids: id },
-		},
+		{ $addToSet: { ids: id } },
 		{ upsert: true },
 	);
 }
-
 
 export async function getUserbaseSize() {
-	const aggregate = metricCollection.aggregate([
-		{
-			$project: {
-				_id: 0,
-				size: { $size: '$ids' },
-			},
-		},
-	]);
-	return aggregate;
+	const userbase = await metricCollection.findOne({ _id: userbaseID });
+	return userbase?.ids.length ?? 0;
 }
 
-export async function resetUserbase() {
-	metricCollection.updateOne(
-		{ _id: userbaseID },
-		{
-			$set: { ids: [] },
-		},
-		{ upsert: true },
-	);
-}
+// Autocomplete looks up the timezone on every key press
+const timezoneCache = new Map<string, string | undefined>();
 
 /**
- * Finds a document by id and updates the 'sendInOriginalChannel' attribute
- * e.g. {sendInOriginalChannel: true} => {sendInOriginalChannel: false}
- * @param id id of the document to toggle
- * @return returns the new value of 'sendInOriginalChannel'
+ * Returns the timezone a user picked via /timezone
  */
-export async function findAndToggleDelivery(id: string) {
-	const doc = await reminderCollection.findOne({ _id: id });
-	const oldBool = doc?.sendInOriginalChannel;
-
-	await reminderCollection.updateOne(
-		{ _id: id },
-		{ $set: { sendInOriginalChannel: !oldBool } },
-	);
-	return !oldBool;
-}
-
-/**
- * Gets all active reminders for a specified user
- * @param id id of the user
- * @return array of all found reminders for the specified user
- */
-export async function getAllUserReminders(id: string) {
-	return await reminderCollection.find(
-		{ receiverIds: id, isComplete: false },
-		{ sort: { reminderDate: 'asc' } },
-	).toArray();
-}
-
-/**
- * Returns the amount of globally active documents
- */
-export async function getGlobalActiveDocuments() {
-	return await reminderCollection.countDocuments(
-		{ isComplete: false },
-	);
-}
-
-export async function allUserRemindersMax(id: string) {
-	const totalReminderCount = await reminderCollection.countDocuments(
-		{ receiverIds: id, isComplete: false },
-	);
-
-	const maxPages = Math.ceil(totalReminderCount / MAX_ITEMS_PER_PAGE);
-	return maxPages;
-}
-
-/**
- * Get a page of all user reminders (used in /list-reminders, pagination)
- * @param pageIndex index of the page to get(starting at 1)
- * @param userId which user to get reminders
- * @returns all reminders on the specified page (or empty array if invalid index)
- */
-export async function getallUserRemindersPage(pageIndex: number, userId: string): Promise<WithId<CreateReminder>[]> {
-	const maxPages = await allUserRemindersMax(userId);
-	if (pageIndex < 1 || pageIndex > maxPages) {
-		return [];
+export async function getUserTimezone(userId: string) {
+	if (!timezoneCache.has(userId)) {
+		const settings = await getUserSettings(userId);
+		timezoneCache.set(userId, settings?.timezone);
 	}
+	return timezoneCache.get(userId);
+}
 
-	// Amount of items to skip to get current page
-	// (pageIndex - 1), because Page 1 needs to skip 0 items
-	// e.g. Page 2 => (2 - 1) * 5
-	// => 5, skips the first five items
-	const skipItemAmount = (pageIndex - 1) * MAX_ITEMS_PER_PAGE;
+export async function getUserSettings(userId: string) {
+	return userCollection.findOne({ _id: userId });
+}
 
-	// Also limit the amount of results to MAX_ITEMS
-	return await reminderCollection.find(
-		{ receiverIds: userId, isComplete: false },
-		{ sort: { reminderDate: 'asc' } },
-	).skip(skipItemAmount).limit(MAX_ITEMS_PER_PAGE).toArray();
+export async function updateUserSettings(userId: string, changes: Partial<Omit<UserSettings, '_id'>>) {
+	await userCollection.updateOne({ _id: userId }, { $set: changes }, { upsert: true });
+	if (changes.timezone) timezoneCache.set(userId, changes.timezone);
 }
 
 /**
- * Gets all active reminders for a specified user
- * @param id id of the user
- * @return array of all found reminders for the specified user
+ * Makes sure that it's checked again if the user is able to receive DMs
  */
-export async function getAllUserRemindersCursor(id: string) {
-	return reminderCollection.find(
-		{ receiverIds: id, isComplete: false },
-		{ sort: { reminderDate: 'asc' } },
-	);
+export async function resetCanReceiveDMs(userId: string) {
+	await userCollection.updateOne({ _id: userId, canReceiveDMs: true }, { $unset: { canReceiveDMs: '' } });
 }
 
 /**
- * Returns only the reminderDate field of a document by id
- * @param id the id of the document
- * @returns the corresponding reminderDate
+ * @returns false if the summary wasn't enabled
  */
-export async function getReminderDate(id: string) {
-	const collection = await reminderCollection.findOne(
-		{ _id: id },
-		{ projection: { reminderDate: 1, _id: 0 } },
-	);
-	return collection?.reminderDate;
+export async function disableSummary(userId: string) {
+	const result = await userCollection.updateOne({ _id: userId, summary: { $exists: true } }, { $unset: { summary: '' } });
+	return result.modifiedCount > 0;
 }
 
-
-export async function addTestReminder(reminder: DummyCreateReminder) {
-	reminder.reminderContent = REMINDER_TEST_CONTENT;
-	await reminderCollection.insertOne(reminder as any);
+export async function findDueSummaries(now = new Date()) {
+	return userCollection.find({ 'summary.nextAt': { $lte: now } }).toArray();
 }
 
-export async function addManyTestReminders(reminders: DummyCreateReminder[]) {
-	reminders = reminders.map(r => {
-		r.reminderContent = REMINDER_TEST_CONTENT;
-		return r;
-	});
-	await reminderCollection.insertMany(reminders as any[]);
+/**
+ * Sets the date of the next summary, unless the settings were changed in the meantime
+ */
+export async function rescheduleSummary(userId: string, currentDate: Date, nextDate: Date) {
+	const result = await userCollection.updateOne({ _id: userId, 'summary.nextAt': currentDate }, { $set: { 'summary.nextAt': nextDate } });
+	return result.modifiedCount > 0;
 }
 
+export async function getGuildSettings(guildId: string): Promise<GuildSettings> {
+	return await guildCollection.findOne({ _id: guildId }) ?? { _id: guildId };
+}
 
-export async function deleteOldRemindersTEST() {
-	reminderCollection.deleteMany({ isComplete: true, reminderContent: 'TEST_DELETE' });
+/**
+ * Updates the settings of a server, undefined resets a setting
+ */
+export async function updateGuildSettings(guildId: string, changes: Partial<Omit<GuildSettings, '_id'>>) {
+	const entries = Object.entries(changes);
+	const changed = entries.filter(([, value]) => value !== undefined);
+	const removed = entries.filter(([, value]) => value === undefined).map(([key]) => [key, '' as const]);
+	if (entries.length === 0) return;
+
+	// MongoDB 4.4 doesn't allow empty operators
+	const update: UpdateFilter<GuildSettings> = {
+		...(changed.length > 0 && { $set: Object.fromEntries(changed) }),
+		...(removed.length > 0 && { $unset: Object.fromEntries(removed) }),
+	};
+	await guildCollection.updateOne({ _id: guildId }, update, { upsert: true });
 }

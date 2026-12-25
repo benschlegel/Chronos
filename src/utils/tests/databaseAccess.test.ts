@@ -1,10 +1,13 @@
 import { Collection, Db, MongoClient } from 'mongodb';
-import { describe, test, expect } from 'vitest';
-import { collectionNameMetrics, collectionNameReminders, createReminder, dbName } from '../databaseAcces';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import {
+	addReceiverToReminder, cancelOwnedReminder, collectionNameMetrics, collectionNameReminders, createReminder, dbName, deleteOldReminders,
+	findDueReminders, findReminderById, getUserRemindersPage, removeUserFromReminder, restoreReminder, setReminderDone, toggleReminderDelivery, updateReminder,
+} from '../databaseAcces';
 import { CreateReminder, Userbase } from '../DBTypes';
 
 let dbClient: MongoClient;
-const uri = globalThis.process.env.MONGO_URI;
+const uri = globalThis.process.env['MONGO_URI'] as string;
 let database: Db;
 let reminderCollection: Collection<CreateReminder>;
 let metricCollection: Collection<Userbase>;
@@ -51,7 +54,7 @@ describe('basics', () => {
 });
 
 describe('simple db access', () => {
-	describe.sequential('create reminders', () => {
+	describe('create reminders', () => {
 		test('simple insert should add document and match', async () => {
 			const insertedId = await createReminder(SIMPLE_REMINDER);
 
@@ -95,7 +98,6 @@ describe('simple db access', () => {
 
 			// Insert duplicate document and expect error
 			await expect(() => createReminder(SIMPLE_REMINDER)).rejects.toThrow('duplicate key error collection');
-			expect(0).toBe(0);
 		});
 
 		test('database should be empty after cleanup', async () => {
@@ -105,5 +107,84 @@ describe('simple db access', () => {
 			const foundMetrics = await metricCollection.countDocuments();
 			expect(foundMetrics).toBe(0);
 		});
+	});
+});
+
+describe('changing reminders', () => {
+	const OWNER = SIMPLE_REMINDER.receiverIds[0];
+	const OTHER = '2';
+	const FUTURE_REMINDER: CreateReminder = { ...SIMPLE_REMINDER, reminderDate: new Date(Date.now() + 3_600_000) };
+	const id = FUTURE_REMINDER._id;
+
+	beforeEach(async () => {
+		await createReminder({ ...FUTURE_REMINDER, receiverIds: [OWNER] });
+	});
+
+	test('only the owner can change a reminder', async () => {
+		await addReceiverToReminder(id, OTHER);
+		const changes = { reminderContent: 'new', reminderDate: new Date() };
+		expect(await updateReminder(id, OTHER, changes)).toBeNull();
+		expect(await cancelOwnedReminder(id, OTHER)).toBeNull();
+		expect(await toggleReminderDelivery(id, OTHER)).toBeNull();
+		expect(await updateReminder(id, OWNER, changes)).toMatchObject(changes);
+	});
+
+	test('toggling delivery flips the value both ways', async () => {
+		expect((await toggleReminderDelivery(id, OWNER))?.sendInOriginalChannel).toBe(true);
+		expect((await toggleReminderDelivery(id, OWNER))?.sendInOriginalChannel).toBe(false);
+	});
+
+	test('receivers can join once and leave, the owner has to stay', async () => {
+		expect((await addReceiverToReminder(id, OTHER))?.receiverIds).toEqual([OWNER, OTHER]);
+		expect(await addReceiverToReminder(id, OTHER)).toBeNull();
+		expect(await removeUserFromReminder(id, OWNER)).toBeNull();
+		expect((await removeUserFromReminder(id, OTHER))?.receiverIds).toEqual([OWNER]);
+	});
+
+	test('reminders are limited to 50 receivers', async () => {
+		for (let i = 0; i < 49; i++) expect(await addReceiverToReminder(id, `user${ i }`)).not.toBeNull();
+		expect(await addReceiverToReminder(id, 'one too many')).toBeNull();
+	});
+
+	test('canceled reminders can be restored', async () => {
+		await cancelOwnedReminder(id, OWNER);
+		expect(await toggleReminderDelivery(id, OWNER)).toBeNull();
+		expect(await restoreReminder(id, OTHER)).toBeNull();
+		const restored = await restoreReminder(id, OWNER);
+		expect(restored?.isComplete).toBe(false);
+		expect(restored).not.toHaveProperty('completedAt');
+	});
+
+	test('sent reminders can not be restored', async () => {
+		await setReminderDone(FUTURE_REMINDER);
+		expect(await restoreReminder(id, OWNER)).toBeNull();
+	});
+
+	test('due reminders do not include future or completed ones', async () => {
+		expect(await findDueReminders()).toHaveLength(0);
+		const later = new Date(Date.now() + 7_200_000);
+		expect(await findDueReminders(later)).toHaveLength(1);
+		await setReminderDone(FUTURE_REMINDER);
+		expect(await findDueReminders(later)).toHaveLength(0);
+	});
+
+	test('cleanup keeps active and recently completed reminders', async () => {
+		await createReminder({ ...FUTURE_REMINDER, _id: 'recent', isComplete: true, completedAt: new Date() });
+		await createReminder({ ...FUTURE_REMINDER, _id: 'old', isComplete: true, completedAt: new Date(2020, 1, 1) });
+		await createReminder({ ...FUTURE_REMINDER, _id: 'before v2', isComplete: true });
+		await deleteOldReminders();
+		expect(await findReminderById(id)).not.toBeNull();
+		expect(await findReminderById('recent')).not.toBeNull();
+		expect(await findReminderById('old')).toBeNull();
+		expect(await findReminderById('before v2')).toBeNull();
+	});
+
+	test('pages are sorted and clamped', async () => {
+		for (let i = 0; i < 6; i++) await createReminder({ ...FUTURE_REMINDER, _id: `r${ i }`, reminderDate: new Date(Date.now() + 1000 * (10 - i)) });
+		const last = await getUserRemindersPage(99, OWNER);
+		expect(last).toMatchObject({ page: 2, maxPages: 2, total: 7 });
+		expect(last.reminders.map(r => r._id)).toEqual(['r0', id]);
+		expect((await getUserRemindersPage(0, OWNER)).page).toBe(1);
+		expect(await getUserRemindersPage(1, 'nobody')).toMatchObject({ reminders: [], page: 1, maxPages: 1, total: 0 });
 	});
 });

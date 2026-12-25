@@ -6,21 +6,12 @@ import chalk from 'chalk';
  * @returns formatted string (used for testing)
  */
 export function logInfo(message: string) {
-	let logMessage = message;
-
 	// Highlight any value in first pass (e.g. key="value", highlight 'value' using chalk)
 	const valueRegex = /([a-zA-Z]+)="(.[^"]+)"/g;
-	logMessage = message.replace(valueRegex, `$1="${chalk.green('$2')}"`);
-
-	// Highlight special keys
-	if (message.includes('msg=')) {
-		// TODO: figure out why this doesn't override
-		const msgRegex = /msg="(.[^"]+)"/;
-		false && (logMessage = logMessage.replace(msgRegex, `msg="${chalk.blue('$1')}"`));
-	}
+	const highlighted = message.replace(valueRegex, `$1="${chalk.green('$2')}"`);
 
 	// Log formatted message to console
-	logMessage = `${chalk.bgGreen('level="info"')} ${logMessage}`;
+	const logMessage = `${chalk.bgGreen('level="info"')} ${highlighted}`;
 	console.log(logMessage);
 	return logMessage;
 }
@@ -42,14 +33,12 @@ export function logTrace(message: string) {
  * @returns formatted string (used for testing)
  */
 export function logDebug(message: string) {
-	let logMessage = message;
-
 	// Highlight any value in first pass (e.g. key="value", highlight 'value' using chalk)
 	const valueRegex = /([a-zA-Z]+)="(.[^"]+)"/g;
-	logMessage = message.replace(valueRegex, `$1="${chalk.yellow('$2')}"`);
+	const highlighted = message.replace(valueRegex, `$1="${chalk.yellow('$2')}"`);
 
 	// Log formatted message to console
-	logMessage = `${chalk.bgYellow('level="debug"')} ${logMessage}`;
+	const logMessage = `${chalk.bgYellow('level="debug"')} ${highlighted}`;
 	console.log(logMessage);
 	return logMessage;
 }

@@ -1,7 +1,7 @@
-import { logError } from '../utils/logHelpers';
+import { logError, logInfo } from '../utils/logHelpers';
 import { stringify } from '../utils/functions';
+import { addToUserbase, getGlobalActiveDocuments, getUserbaseSize } from '../utils/databaseAcces';
 import * as client from 'prom-client';
-import Bun from 'bun';
 const collectDefaultMetrics = client.collectDefaultMetrics;
 const prefix = 'chronos_';
 collectDefaultMetrics({ prefix });
@@ -34,6 +34,9 @@ export const sentReminderAmountGauge = new client.Gauge({
 export const activeReminderAmountGauge = new client.Gauge({
 	name: prefix + 'reminder_count',
 	help: 'Amount of total reminders',
+	async collect() {
+		this.set(await getGlobalActiveDocuments());
+	},
 });
 
 export const uptimeGauge = new client.Gauge({
@@ -44,6 +47,9 @@ export const uptimeGauge = new client.Gauge({
 export const userbaseGauge = new client.Gauge({
 	name: prefix + 'userbase',
 	help: 'Number of users using this bot.',
+	async collect() {
+		this.set(await getUserbaseSize());
+	},
 });
 
 export const userbaseTimeGauge = new client.Gauge({
@@ -51,18 +57,38 @@ export const userbaseTimeGauge = new client.Gauge({
 	help: 'The time it took to update the userbase.',
 });
 
-// Declare monitoring route
-Bun.serve({
-	port: 80,
-	async fetch(req) {
-		const url = new URL(req.url);
-		if (url.pathname === '/metrics') {
-			return new Response(await client.register.metrics());
-		}
-		return new Response('404!');
-	},
-	error(error) {
-		logError(`msg="bun serve error" error="${ stringify(error) }"`);
-		process.exit(1);
-	},
-});
+/**
+ * Adds a user to the userbase, if they aren't already part of it.
+ * Only used for statistics, so nobody has to wait for it.
+ * @param id user id to be added/checked
+ */
+export function updateUserbase(id: string) {
+	const endUserbaseTimer = userbaseTimeGauge.startTimer();
+	addToUserbase(id)
+		.then(() => endUserbaseTimer())
+		.catch(err => logError(`msg="couldn't update userbase" error="${ stringify(err) }"`));
+}
+
+/**
+ * Starts the monitoring route (/metrics). The bot keeps working without it, if the port isn't available.
+ */
+export function startMetricsServer(port: number) {
+	try {
+		const server = Bun.serve({
+			port,
+			async fetch(req) {
+				if (new URL(req.url).pathname !== '/metrics') {
+					return new Response('404!', { status: 404 });
+				}
+				return new Response(await client.register.metrics(), { headers: { 'Content-Type': client.register.contentType } });
+			},
+			error(error) {
+				logError(`msg="bun serve error" error="${ stringify(error) }"`);
+				return new Response('Internal server error', { status: 500 });
+			},
+		});
+		logInfo(`type="config" msg="metrics available" data="http://localhost:${ server.port }/metrics"`);
+	} catch (err) {
+		logError(`msg="couldn't start metrics server, continuing without it" port="${ port }" error="${ stringify(err) }"`);
+	}
+}

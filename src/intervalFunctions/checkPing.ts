@@ -1,7 +1,6 @@
+import { client } from '../client';
 import { heartbeatGauge } from '../monitoring/prometheus';
-import { client } from '../index';
 
-export async function checkPing() {
-	const ping = client.ws.ping;
-	heartbeatGauge.set(ping);
+export function checkPing() {
+	heartbeatGauge.set(client.ws.ping);
 }
