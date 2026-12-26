@@ -1,0 +1,48 @@
+import { Client, SeparatorBuilder } from 'discord.js';
+import { buttonRow, openListButton } from './buttons';
+import { createContainer, layoutMessage, textBlock } from './layout';
+
+/**
+ * Creates a clickable command, if its id is already known
+ * @param name can include a subcommand (e.g. "daily-summary enable")
+ */
+function mentionCommand(client: Client, name: string) {
+	const command = client.application?.commands.cache.find(({ name: commandName }) => commandName === name.split(' ')[0]);
+	return command ? `</${ name }:${ command.id }>` : `\`/${ name }\``;
+}
+
+export function renderHelp(client: Client) {
+	const command = (name: string) => mentionCommand(client, name);
+	const sections = [
+		[
+			'### ⏰ Create',
+			`${ command('remindme') } – write your reminder alongside the date:`,
+			'> call mom tomorrow at 9am',
+			'> standup every weekday at 9:30 until june',
+			'Or right-click a message → Apps → **Remind me about this**, or simply write me a DM.',
+		],
+		[
+			'### 🔔 Receive',
+			'**Snooze** it or press **✓ Done**. Important? Choose **Remind until done** and the reminders keep coming.',
+			'In a channel, others can join with **Remind me as well**.',
+		],
+		[
+			'### 📚 Manage',
+			`${ command('list-reminders') } – edit, skip, cancel, or bring back something that's done`,
+			`${ command('show-reminder') } – search for a single reminder`,
+			`${ command('daily-summary enable') } – what's coming up, every day via DM`,
+		],
+		[
+			'### ⚙️ Make it yours',
+			`${ command('timezone') } – so 9am is *your* 9am`,
+			`${ command('snooze-presets') } – your own snooze buttons`,
+			`${ command('server-settings show') } – for server admins`,
+		],
+	];
+
+	const container = createContainer().addTextDisplayComponents(textBlock('## 👋 Hi, I\'m Chronos\nSet easy and convenient reminders using natural language.'));
+	for (const lines of sections) {
+		container.addSeparatorComponents(new SeparatorBuilder()).addTextDisplayComponents(textBlock(lines.join('\n')));
+	}
+	return layoutMessage(container, [buttonRow(openListButton())]);
+}

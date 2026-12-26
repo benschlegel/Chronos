@@ -14,17 +14,22 @@
 | --- | --- |
 | `/remindme` | Creates a reminder, e.g. `call mom tomorrow at 9am`. Previews the date while you type and suggests times if there is none. |
 | `/remindme` with *every* | Repeats a reminder, e.g. `standup every weekday at 9:30`, `pay rent on the 1st of every month` or `drink water every 2 hours`. |
-| `/list-reminders` | Shows your reminders (only visible to you). Pick one to edit or cancel it. |
+| `/remindme` with *until* or *for* | Ends a repeating reminder, e.g. `standup every weekday at 9:30 until june` or `take antibiotics every day for 2 weeks`. |
+| `/list-reminders` | Shows your reminders (only visible to you). Open one to edit, skip or cancel it. *Recently done* brings back reminders of the last 7 days. |
 | `/show-reminder` | Search for a single reminder to edit or cancel it. |
 | `/timezone` | Sets your timezone, so "9am" means *your* 9am. |
+| `/snooze-presets` | Sets your own snooze buttons, e.g. `tomorrow morning`. |
 | `/daily-summary` | `show` lists what's coming up, `enable` sends it via DM every day (off by default), `disable` stops it. |
 | `/server-settings` | For members with *Manage Server*: a default channel for reminders, and who can mention roles. |
+| `/help` | A quick overview of the main features. |
 | Right-click a message → Apps → **Remind me about this** | Creates a private reminder that links to the message. |
 | Direct message | Just write `stretch in 45 minutes` to the bot, no command required. |
 
 Reminders can be snoozed once they're due. Others can join reminders in a channel using *Remind me as well*.
 
-Repeating reminders don't have an end date, cancel them once you're done. If several people were reminded in a channel, only the creator can remove the message using *Done*.
+For important things, use *Remind until done* (or the `until-done` option of `/remindme`): the reminder is sent again every 10 minutes until you press *Done*, for up to two hours.
+
+Repeating reminders without an end date continue until you cancel them, and *Skip next* leaves out a single date. If several people were reminded in a channel, only the creator can remove the message using *Done*.
 
 Reminders can only be sent in channels you're allowed to write in, or in the default channel of the server. If a reminder can't be sent in its channel, it's sent via DM instead (and the other way around if someone has DMs disabled, without revealing private reminders). Temporary outages are retried for up to 24 hours.
 
@@ -54,8 +59,6 @@ Copy `.env.example` to `.env.development` (used by `bun start`) and/or `.env` (u
 | MONGO_URI        | Valid URI hosting a mongodb instance                                                  |
 | DEV              | (Optional) set "true" in `.env.development` to use a separate dev db, never in `.env` |
 | DEFAULT_TIMEZONE | (Optional) timezone for users that haven't used `/timezone`, defaults to the host's   |
-| METRICS_PORT     | (Optional) enables prometheus metrics (`/metrics`) on this port                       |
-| DEBUG            | (Optional) set "true" to log discord.js debug information                             |
 
 ### 3. Start
 

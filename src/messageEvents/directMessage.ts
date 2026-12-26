@@ -1,5 +1,7 @@
 import { Message } from 'discord.js';
+import { renderHelp } from '../components/help';
 import { renderReminderCard } from '../components/reminderCard';
+import { welcomeUser } from '../components/welcome';
 import { promNumRequests } from '../monitoring/prometheus';
 import { CreateReminder } from '../utils/DBTypes';
 import { logInfo } from '../utils/logHelpers';
@@ -8,6 +10,10 @@ import { parseReminder } from '../utils/time';
 
 export async function handleDM(message: Message) {
 	const userId = message.author.id;
+	if (/^\/?help[!?.]*$/i.test(message.content.trim())) {
+		await message.reply(renderHelp(message.client));
+		return;
+	}
 	promNumRequests.inc({ remindme: 1 });
 	logInfo(`command="direct message" userId="${ userId }"`);
 
@@ -28,4 +34,5 @@ export async function handleDM(message: Message) {
 		isComplete: false,
 	};
 	await saveAndConfirm(reminder, () => message.reply(renderReminderCard(reminder, 'dm', userId, timezoneHint)));
+	await welcomeUser(userId, timezoneHint, welcome => message.reply(welcome));
 }

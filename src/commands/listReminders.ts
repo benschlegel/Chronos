@@ -1,4 +1,5 @@
-import { ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
+import { asPrivate } from '../components/layout';
 import { renderReminderList } from '../components/reminderList';
 import { promNumRequests, updateUserbase } from '../monitoring/prometheus';
 import { SlashCommand } from '../types';
@@ -18,7 +19,7 @@ const command: SlashCommand = {
 		updateUserbase(userId);
 		logInfo(`command="/list-reminders" userId="${ userId }"`);
 
-		await interaction.reply({ ...await renderReminderList(userId, 1), flags: MessageFlags.Ephemeral });
+		await interaction.reply(asPrivate(await renderReminderList(userId, 1)));
 	},
 };
 

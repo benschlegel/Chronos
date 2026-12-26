@@ -25,6 +25,8 @@ describe('parseReminder', () => {
 		['in 5 minutes', 'Reminder', '2026-12-25T12:05:00.000Z'],
 		// Already over today
 		['wake up at 8am', 'wake up', '2026-12-26T07:00:00.000Z'],
+		// Same as "every morning"
+		['wake up tomorrow morning', 'wake up', '2026-12-26T07:00:00.000Z'],
 	])('%s', (input, content, date) => {
 		expect(parse(input)).toEqual([content, date]);
 	});

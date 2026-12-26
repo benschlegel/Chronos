@@ -1,4 +1,5 @@
-import { AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder, StringSelectMenuInteraction } from 'discord.js';
+import { updateLayout, noticeMessage } from '../components/layout';
 import { SlashCommand } from '../types';
 import { getUserSettings, updateUserSettings } from '../utils/databaseAcces';
 import { logInfo } from '../utils/logHelpers';
@@ -48,14 +49,22 @@ const command: SlashCommand = {
 			return;
 		}
 
-		// Keep the daily summary at the same time of the day
-		const summary = (await getUserSettings(userId))?.summary;
-		await updateUserSettings(userId, {
-			timezone,
-			...(summary && { summary: { ...summary, nextAt: getNextSummaryDate(summary.hour, summary.minute, timezone) } }),
-		});
-		await reply(`✅ Your timezone is now **${ timezone }**, where it's ${ formatClock(new Date(), timezone) }. Existing reminders stay as they are.`);
+		await reply(await changeTimezone(userId, timezone));
 	},
 };
 
 export default command;
+
+async function changeTimezone(userId: string, timezone: string) {
+	// Keep the daily summary at the same time of the day
+	const summary = (await getUserSettings(userId))?.summary;
+	await updateUserSettings(userId, {
+		timezone,
+		...(summary && { summary: { ...summary, nextAt: getNextSummaryDate(summary.hour, summary.minute, timezone) } }),
+	});
+	return `✅ Your timezone is now **${ timezone }**, where it's ${ formatClock(new Date(), timezone) }. Existing reminders stay as they are.`;
+}
+
+export async function selectTimezone(interaction: StringSelectMenuInteraction) {
+	await updateLayout(interaction, noticeMessage(await changeTimezone(interaction.user.id, interaction.values[0])));
+}

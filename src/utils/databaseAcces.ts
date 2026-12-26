@@ -1,7 +1,8 @@
 import { Filter, MongoClient, UpdateFilter, WithId } from 'mongodb';
 import { config } from '../config';
+import { QueryCache } from './cache';
 import { MAX_ITEMS_PER_PAGE, MAX_RECEIVERS } from './constants';
-import { CreateReminder, GuildSettings, ParsedReminder, Userbase, UserSettings } from './DBTypes';
+import { CreateReminder, GuildSettings, Nag, ParsedReminder, SentMessage, Userbase, UserSettings } from './DBTypes';
 
 export const dbName = !config.isDev ? 'Chronos' : 'Chronos-Dev';
 export const collectionNameReminders = 'reminders';
@@ -21,6 +22,33 @@ const metricCollection = database.collection<Userbase>(collectionNameMetrics);
 const userCollection = database.collection<UserSettings>(collectionNameUsers);
 const guildCollection = database.collection<GuildSettings>(collectionNameGuilds);
 
+const activeReminders = new QueryCache(userId => reminderCollection.find(
+	{ receiverIds: userId, isComplete: false },
+	{ sort: { reminderDate: 'asc' } },
+).toArray(), 60_000);
+const userSettings = new QueryCache(userId => userCollection.findOne({ _id: userId }), 10 * 60_000);
+const guildSettings = new QueryCache(async (guildId): Promise<GuildSettings> => await guildCollection.findOne({ _id: guildId }) ?? { _id: guildId }, 10 * 60_000);
+
+/**
+ * Has to be used for everything that changes what users see in their lists.
+ * Reminders can have many receivers, so all lists are loaded again instead of finding out which ones changed.
+ */
+async function changeReminders<T>(change: Promise<T>) {
+	try {
+		return await change;
+	} finally {
+		activeReminders.clear();
+	}
+}
+
+async function changeUser<T>(userId: string, change: Promise<T>) {
+	try {
+		return await change;
+	} finally {
+		userSettings.delete(userId);
+	}
+}
+
 /**
  * Connects to the database, throws if it can't be reached
  */
@@ -30,6 +58,7 @@ export async function connectDatabase() {
 	await reminderCollection.createIndexes([
 		{ key: { isComplete: 1, reminderDate: 1 } },
 		{ key: { receiverIds: 1, isComplete: 1, reminderDate: 1 } },
+		{ key: { 'nag.nextAt': 1 }, sparse: true },
 	]);
 	await userCollection.createIndex({ 'summary.nextAt': 1 }, { sparse: true });
 }
@@ -39,7 +68,7 @@ export async function closeDatabase() {
 }
 
 export async function createReminder(reminder: CreateReminder): Promise<string> {
-	const result = await reminderCollection.insertOne(reminder);
+	const result = await changeReminders(reminderCollection.insertOne(reminder));
 	return result.insertedId;
 }
 
@@ -47,7 +76,7 @@ export async function createReminder(reminder: CreateReminder): Promise<string> 
  * Deletes a reminder that couldn't be confirmed to the user
  */
 export async function deleteReminder(id: string) {
-	await reminderCollection.deleteOne({ _id: id });
+	await changeReminders(reminderCollection.deleteOne({ _id: id }));
 }
 
 /**
@@ -75,21 +104,66 @@ export async function findReminderById(id: string) {
 /**
  * Completes a reminder, unless it was moved to another date while it was being sent
  */
-export async function setReminderDone({ _id, reminderDate }: CreateReminder) {
-	await reminderCollection.updateOne(
+export async function setReminderDone({ _id, reminderDate }: CreateReminder, nag?: Nag) {
+	await changeReminders(reminderCollection.updateOne(
 		{ _id, reminderDate },
-		{ $set: { isComplete: true, completedAt: new Date() } },
-	);
+		{ $set: { isComplete: true, completedAt: new Date(), ...(nag && { nag }) } },
+	));
 }
 
 /**
  * Sets the next date of a recurring reminder, unless it was changed while it was being sent
  */
-export async function rescheduleReminder(reminder: CreateReminder, nextDate: Date) {
-	await reminderCollection.updateOne(
+export async function rescheduleReminder(reminder: CreateReminder, nextDate: Date, nag?: Nag) {
+	await changeReminders(reminderCollection.updateOne(
 		{ _id: reminder._id, isComplete: false, reminderDate: reminder.reminderDate },
-		{ $set: { reminderDate: nextDate }, $unset: { deliveredTo: '' } },
+		{ $set: { reminderDate: nextDate, ...(nag && { nag }) }, $unset: { deliveredTo: '' } },
+	));
+}
+
+/**
+ * Finds reminders that nobody marked as done for a while
+ */
+export async function findDueNags(now = new Date()) {
+	return reminderCollection.find({ 'nag.nextAt': { $lte: now } }).toArray();
+}
+
+/**
+ * Has to be called before reminding someone again, so it can't happen twice
+ * @param nextAt undefined if this is the last time
+ * @returns false if it's not necessary anymore
+ */
+export async function advanceNag(id: string, nag: Nag, nextAt?: Date) {
+	const result = await reminderCollection.updateOne(
+		{ _id: id, 'nag.nextAt': nag.nextAt },
+		nextAt ? { $set: { 'nag.nextAt': nextAt }, $inc: { 'nag.count': 1 } } : { $unset: { nag: '' } },
 	);
+	return result.modifiedCount > 0;
+}
+
+export async function saveNagMessages(id: string, dueAt: Date, messages: Nag['messages']) {
+	await reminderCollection.updateOne({ _id: id, 'nag.dueAt': dueAt }, { $set: { 'nag.messages': messages } });
+}
+
+/**
+ * Stops reminding users of something they've already seen
+ */
+export async function acknowledgeNag(id: string, userIds: string[]) {
+	await reminderCollection.updateOne({ _id: id, 'nag.pending': { $in: userIds } }, [
+		{ $set: { 'nag.pending': { $setDifference: ['$nag.pending', userIds] } } },
+		{ $set: { nag: { $cond: [{ $eq: ['$nag.pending', []] }, '$$REMOVE', '$nag'] } } },
+	]);
+}
+
+/**
+ * Starts reminding users again, after they took back that they're done
+ */
+export async function resumeNag(id: string, nag: Nag, messageKey: string, message: SentMessage) {
+	const result = await reminderCollection.updateOne(
+		{ _id: id, nag: { $exists: true } },
+		{ $addToSet: { 'nag.pending': { $each: nag.pending } }, $set: { [`nag.messages.${ messageKey }`]: message } },
+	);
+	if (result.matchedCount === 0) await reminderCollection.updateOne({ _id: id }, { $set: { nag: { ...nag, messages: { [messageKey]: message } } } });
 }
 
 export async function addDeliveredReceivers({ _id, reminderDate }: CreateReminder, userIds: string[]) {
@@ -104,30 +178,30 @@ const activeAndOwnedBy = (id: string, userId: string): Filter<CreateReminder> =>
  * or null if the reminder isn't active anymore or the user isn't allowed to change it
  */
 export async function cancelOwnedReminder(id: string, userId: string) {
-	return reminderCollection.findOneAndUpdate(
+	return changeReminders(reminderCollection.findOneAndUpdate(
 		activeAndOwnedBy(id, userId),
-		{ $set: { isComplete: true, isCanceled: true, completedAt: new Date() } },
+		{ $set: { isComplete: true, isCanceled: true, completedAt: new Date() }, $unset: { nag: '' } },
 		{ returnDocument: 'after' },
-	);
+	));
 }
 
 export async function restoreReminder(id: string, userId: string) {
-	return reminderCollection.findOneAndUpdate(
+	return changeReminders(reminderCollection.findOneAndUpdate(
 		{ _id: id, 'receiverIds.0': userId, isCanceled: true, reminderDate: { $gt: new Date() } },
 		{ $set: { isComplete: false }, $unset: { isCanceled: '', completedAt: '' } },
 		{ returnDocument: 'after' },
-	);
+	));
 }
 
 export async function updateReminder(id: string, userId: string, changes: ParsedReminder) {
-	return reminderCollection.findOneAndUpdate(
+	return changeReminders(reminderCollection.findOneAndUpdate(
 		activeAndOwnedBy(id, userId),
 		{
 			$set: { reminderContent: changes.reminderContent, reminderDate: changes.reminderDate, ...(changes.recurrence && { recurrence: changes.recurrence }) },
 			$unset: { deliveredTo: '', ...(!changes.recurrence && { recurrence: '' }) },
 		},
 		{ returnDocument: 'after' },
-	);
+	));
 }
 
 /**
@@ -135,33 +209,55 @@ export async function updateReminder(id: string, userId: string, changes: Parsed
  * e.g. {sendInOriginalChannel: true} => {sendInOriginalChannel: false}
  */
 export async function toggleReminderDelivery(id: string, userId: string) {
-	return reminderCollection.findOneAndUpdate(
+	return changeReminders(reminderCollection.findOneAndUpdate(
 		activeAndOwnedBy(id, userId),
 		[{ $set: { sendInOriginalChannel: { $not: ['$sendInOriginalChannel'] } } }],
 		{ returnDocument: 'after' },
-	);
+	));
+}
+
+/**
+ * Changes whether the reminder is sent again until it's done
+ */
+export async function toggleUntilDone(id: string, userId: string) {
+	return changeReminders(reminderCollection.findOneAndUpdate(
+		activeAndOwnedBy(id, userId),
+		[{ $set: { untilDone: { $not: ['$untilDone'] } } }, { $unset: 'nag' }],
+		{ returnDocument: 'after' },
+	));
+}
+
+/**
+ * Moves a recurring reminder to a later occurrence, unless it was changed in the meantime
+ */
+export async function skipOccurrence({ _id, reminderDate }: CreateReminder, userId: string, nextDate: Date) {
+	return changeReminders(reminderCollection.findOneAndUpdate(
+		{ ...activeAndOwnedBy(_id, userId), reminderDate },
+		{ $set: { reminderDate: nextDate }, $unset: { deliveredTo: '' } },
+		{ returnDocument: 'after' },
+	));
 }
 
 /**
  * @param switchToChannel also send the reminder in the channel from now on, otherwise the delivery stays the same
  */
 export async function addReceiverToReminder(id: string, receiverId: string, switchToChannel = false) {
-	return reminderCollection.findOneAndUpdate(
+	return changeReminders(reminderCollection.findOneAndUpdate(
 		{ _id: id, isComplete: false, receiverIds: { $ne: receiverId }, [`receiverIds.${ MAX_RECEIVERS - 1 }`]: { $exists: false } },
 		{
 			$addToSet: { receiverIds: receiverId },
 			...(switchToChannel && { $set: { sendInOriginalChannel: true } }),
 		},
 		{ returnDocument: 'after' },
-	);
+	));
 }
 
 export async function removeUserFromReminder(id: string, userId: string) {
-	return reminderCollection.findOneAndUpdate(
+	return changeReminders(reminderCollection.findOneAndUpdate(
 		{ _id: id, isComplete: false, receiverIds: userId, 'receiverIds.0': { $ne: userId } },
-		{ $pull: { receiverIds: userId } },
+		{ $pull: { receiverIds: userId, 'nag.pending': userId } },
 		{ returnDocument: 'after' },
-	);
+	));
 }
 
 /**
@@ -170,10 +266,14 @@ export async function removeUserFromReminder(id: string, userId: string) {
  * @return array of all found reminders for the specified user
  */
 export async function getAllUserReminders(id: string) {
-	return reminderCollection.find(
-		{ receiverIds: id, isComplete: false },
-		{ sort: { reminderDate: 'asc' } },
-	).toArray();
+	return activeReminders.get(id);
+}
+
+/**
+ * Gets reminders of a user that were sent or canceled in the last days, starting with the latest
+ */
+export async function getRecentReminders(userId: string, limit: number) {
+	return reminderCollection.find({ receiverIds: userId, isComplete: true, completedAt: { $exists: true } }, { sort: { completedAt: 'desc' }, limit }).toArray();
 }
 
 /**
@@ -189,16 +289,12 @@ export async function getGlobalActiveDocuments() {
  * @param userId which user to get reminders
  */
 export async function getUserRemindersPage(pageIndex: number, userId: string): Promise<{ reminders: WithId<CreateReminder>[], page: number, maxPages: number, total: number }> {
-	const filter = { receiverIds: userId, isComplete: false };
-	const total = await reminderCollection.countDocuments(filter);
+	const all = await getAllUserReminders(userId);
+	const total = all.length;
 	const maxPages = Math.max(1, Math.ceil(total / MAX_ITEMS_PER_PAGE));
 	const page = Math.min(Math.max(1, pageIndex), maxPages);
 
-	const reminders = await reminderCollection
-		.find(filter, { sort: { reminderDate: 'asc' } })
-		.skip((page - 1) * MAX_ITEMS_PER_PAGE)
-		.limit(MAX_ITEMS_PER_PAGE)
-		.toArray();
+	const reminders = all.slice((page - 1) * MAX_ITEMS_PER_PAGE, page * MAX_ITEMS_PER_PAGE);
 	return { reminders, page, maxPages, total };
 }
 
@@ -220,41 +316,33 @@ export async function getUserbaseSize() {
 	return userbase?.ids.length ?? 0;
 }
 
-// Autocomplete looks up the timezone on every key press
-const timezoneCache = new Map<string, string | undefined>();
-
 /**
  * Returns the timezone a user picked via /timezone
  */
 export async function getUserTimezone(userId: string) {
-	if (!timezoneCache.has(userId)) {
-		const settings = await getUserSettings(userId);
-		timezoneCache.set(userId, settings?.timezone);
-	}
-	return timezoneCache.get(userId);
+	return (await getUserSettings(userId))?.timezone;
 }
 
 export async function getUserSettings(userId: string) {
-	return userCollection.findOne({ _id: userId });
+	return userSettings.get(userId);
 }
 
 export async function updateUserSettings(userId: string, changes: Partial<Omit<UserSettings, '_id'>>) {
-	await userCollection.updateOne({ _id: userId }, { $set: changes }, { upsert: true });
-	if (changes.timezone) timezoneCache.set(userId, changes.timezone);
+	await changeUser(userId, userCollection.updateOne({ _id: userId }, { $set: changes }, { upsert: true }));
 }
 
 /**
  * Makes sure that it's checked again if the user is able to receive DMs
  */
 export async function resetCanReceiveDMs(userId: string) {
-	await userCollection.updateOne({ _id: userId, canReceiveDMs: true }, { $unset: { canReceiveDMs: '' } });
+	await changeUser(userId, userCollection.updateOne({ _id: userId, canReceiveDMs: true }, { $unset: { canReceiveDMs: '' } }));
 }
 
 /**
  * @returns false if the summary wasn't enabled
  */
 export async function disableSummary(userId: string) {
-	const result = await userCollection.updateOne({ _id: userId, summary: { $exists: true } }, { $unset: { summary: '' } });
+	const result = await changeUser(userId, userCollection.updateOne({ _id: userId, summary: { $exists: true } }, { $unset: { summary: '' } }));
 	return result.modifiedCount > 0;
 }
 
@@ -266,12 +354,12 @@ export async function findDueSummaries(now = new Date()) {
  * Sets the date of the next summary, unless the settings were changed in the meantime
  */
 export async function rescheduleSummary(userId: string, currentDate: Date, nextDate: Date) {
-	const result = await userCollection.updateOne({ _id: userId, 'summary.nextAt': currentDate }, { $set: { 'summary.nextAt': nextDate } });
+	const result = await changeUser(userId, userCollection.updateOne({ _id: userId, 'summary.nextAt': currentDate }, { $set: { 'summary.nextAt': nextDate } }));
 	return result.modifiedCount > 0;
 }
 
 export async function getGuildSettings(guildId: string): Promise<GuildSettings> {
-	return await guildCollection.findOne({ _id: guildId }) ?? { _id: guildId };
+	return guildSettings.get(guildId);
 }
 
 /**
@@ -288,5 +376,9 @@ export async function updateGuildSettings(guildId: string, changes: Partial<Omit
 		...(changed.length > 0 && { $set: Object.fromEntries(changed) }),
 		...(removed.length > 0 && { $unset: Object.fromEntries(removed) }),
 	};
-	await guildCollection.updateOne({ _id: guildId }, update, { upsert: true });
+	try {
+		await guildCollection.updateOne({ _id: guildId }, update, { upsert: true });
+	} finally {
+		guildSettings.delete(guildId);
+	}
 }

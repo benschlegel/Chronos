@@ -1,16 +1,32 @@
 import { AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { asPrivate } from '../components/layout';
 import { renderReminderCard } from '../components/reminderCard';
 import { promNumRequests, updateUserbase } from '../monitoring/prometheus';
 import { SlashCommand } from '../types';
 import { getAllUserReminders } from '../utils/databaseAcces';
+import { CreateReminder } from '../utils/DBTypes';
 import { truncate } from '../utils/functions';
 import { logInfo } from '../utils/logHelpers';
 import { resolveTimezone } from '../utils/reminders';
 import { formatInTimezone } from '../utils/time';
 import { userCommandContexts, userCommandInstalls } from './contexts';
 
-// Name of options
-const optionIndexTitle = 'index';
+const optionReminder = 'reminder';
+
+/**
+ * Finds reminders by text, date or their number in the list
+ */
+function searchReminders(reminders: CreateReminder[], query: string, timezone: string) {
+	const text = query.trim().toLowerCase();
+	return reminders
+		.map((reminder, i) => ({
+			name: truncate(`${ i + 1 }. ${ formatInTimezone(reminder.reminderDate, timezone) } → ${ reminder.reminderContent }`, 100),
+			// The position in the list would change if another reminder is sent in the meantime
+			value: reminder._id,
+			reminder,
+		}))
+		.filter(({ name, reminder }) => `${ name } ${ reminder.reminderContent }`.toLowerCase().includes(text));
+}
 
 const command: SlashCommand = {
 	command: new SlashCommandBuilder()
@@ -18,45 +34,36 @@ const command: SlashCommand = {
 		.setDescription('Show, edit or cancel one of your reminders (only visible to you).')
 		.setContexts(userCommandContexts)
 		.setIntegrationTypes(userCommandInstalls)
-		.addIntegerOption(option =>
+		.addStringOption(option =>
 			option
-				.setName(optionIndexTitle)
+				.setName(optionReminder)
 				.setDescription('Pick a reminder, or type to search')
-				.setMinValue(1)
 				.setAutocomplete(true)
 				.setRequired(true)),
 
 	async autocomplete(interaction: AutocompleteInteraction) {
-		const query = interaction.options.getFocused().toLowerCase();
-		const { timezone } = await resolveTimezone(interaction.user.id);
-		const reminders = await getAllUserReminders(interaction.user.id);
-
-		const choices = reminders
-			.map((reminder, i) => ({
-				name: truncate(`${ i + 1 }. ${ formatInTimezone(reminder.reminderDate, timezone) } → ${ reminder.reminderContent }`, 100),
-				value: i + 1,
-			}))
-			.filter(choice => choice.name.toLowerCase().includes(query))
-			.slice(0, 25);
-		await interaction.respond(choices);
+		const [{ timezone }, reminders] = await Promise.all([resolveTimezone(interaction.user.id), getAllUserReminders(interaction.user.id)]);
+		const matches = searchReminders(reminders, interaction.options.getFocused(), timezone);
+		await interaction.respond(matches.slice(0, 25).map(({ name, value }) => ({ name, value })));
 	},
 
 	async execute(interaction: ChatInputCommandInteraction) {
 		const userId = interaction.user.id;
 		promNumRequests.inc({ showReminders: 1 });
 		updateUserbase(userId);
+		logInfo(`command="/show-reminder" userId="${ userId }"`);
 
-		const index = interaction.options.getInteger(optionIndexTitle, true);
-		logInfo(`command="/show-reminder" param="${ index }" userId="${ userId }"`);
-
-		// User facing indizes start at 1, substract one to get array index
-		const reminder = (await getAllUserReminders(userId))[index - 1];
+		const input = interaction.options.getString(optionReminder, true).trim();
+		const [{ timezone }, reminders] = await Promise.all([resolveTimezone(userId), getAllUserReminders(userId)]);
+		// Users can also send a number or text without picking a suggestion
+		const reminder = reminders.find(({ _id }) => _id === input)
+			?? (/^\d+$/.test(input) ? reminders[Number(input) - 1] : searchReminders(reminders, input, timezone)[0]?.reminder);
 		if (!reminder) {
-			await interaction.reply({ content: '❌ Couldn\'t find a reminder with this index, use `/list-reminders` to see all of them.', flags: MessageFlags.Ephemeral });
+			await interaction.reply({ content: '❌ Couldn\'t find this reminder, use `/list-reminders` to see all of them.', flags: MessageFlags.Ephemeral });
 			return;
 		}
 
-		await interaction.reply({ ...renderReminderCard(reminder, 'private', userId), flags: MessageFlags.Ephemeral });
+		await interaction.reply(asPrivate(renderReminderCard(reminder, 'private', userId)));
 	},
 };
 

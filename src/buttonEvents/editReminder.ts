@@ -1,5 +1,6 @@
 import { ButtonInteraction, MessageFlags, ModalSubmitInteraction } from 'discord.js';
 import { contentInputId, editReminderModal, repeatInputId, whenInputId } from '../components/modals';
+import { asPrivate, updateLayout } from '../components/layout';
 import { getCardView, renderReminderCard } from '../components/reminderCard';
 import { findReminderById, updateReminder } from '../utils/databaseAcces';
 import { formatRecurrence } from '../utils/recurrence';
@@ -60,8 +61,8 @@ export async function submitEditReminder(interaction: ModalSubmitInteraction, [r
 
 	const card = renderReminderCard(updated, getCardView(interaction), userId);
 	if (interaction.isFromMessage()) {
-		await interaction.update(card);
+		await updateLayout(interaction, card);
 	} else {
-		await interaction.reply({ ...card, flags: MessageFlags.Ephemeral });
+		await interaction.reply(asPrivate(card));
 	}
 }

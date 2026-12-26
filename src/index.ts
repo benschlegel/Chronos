@@ -5,6 +5,7 @@ import { config } from './config';
 import { deployCommands } from './handlers/command';
 import { handleBotInteraction } from './handlers/interaction';
 import { registerIntervals } from './intervalFunctions/registerIntervals';
+import { sendNags } from './intervalFunctions/sendNags';
 import { sendReminders } from './intervalFunctions/sendReminders';
 import { sendSummaries } from './intervalFunctions/sendSummaries';
 import { handleDM } from './messageEvents/directMessage';
@@ -44,6 +45,7 @@ client.once(Events.ClientReady, async readyClient => {
 	// Check for due reminders every 5 seconds. This also sends overdue reminders on startup
 	schedule('*/5 * * * * *', () => sendReminders(readyClient));
 	schedule('0 * * * * *', () => sendSummaries(readyClient));
+	schedule('30 * * * * *', () => sendNags(readyClient));
 
 	await deployCommands(readyClient);
 });

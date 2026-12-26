@@ -57,15 +57,21 @@ export const userbaseTimeGauge = new client.Gauge({
 	help: 'The time it took to update the userbase.',
 });
 
+const knownUsers = new Set<string>();
+
 /**
  * Adds a user to the userbase, if they aren't already part of it.
  * Only used for statistics, so nobody has to wait for it.
  * @param id user id to be added/checked
  */
 export function updateUserbase(id: string) {
+	if (knownUsers.has(id)) return;
 	const endUserbaseTimer = userbaseTimeGauge.startTimer();
 	addToUserbase(id)
-		.then(() => endUserbaseTimer())
+		.then(() => {
+			knownUsers.add(id);
+			endUserbaseTimer();
+		})
 		.catch(err => logError(`msg="couldn't update userbase" error="${ stringify(err) }"`));
 }
 

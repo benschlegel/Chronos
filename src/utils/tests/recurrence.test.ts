@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Recurrence } from '../DBTypes';
 import { findRecurrence, formatRecurrence, getNextOccurrence } from '../recurrence';
-import { parseReminder, parseTimeOfDay } from '../time';
+import { parseReminder, parseRepeat, parseTimeOfDay } from '../time';
 
 const VIENNA = 'Europe/Vienna';
 // Friday, 13:00 in Vienna
@@ -15,7 +15,7 @@ function parse(input: string, now = NOW) {
 function occurrences(rule: Partial<Recurrence>, anchor: string, amount: number, timezone = VIENNA) {
 	const recurrence = { interval: 1, anchor: new Date(anchor), timezone, ...rule } as Recurrence;
 	const dates = [recurrence.anchor];
-	while (dates.length < amount) dates.push(getNextOccurrence(recurrence, dates.at(-1)!));
+	while (dates.length < amount) dates.push(getNextOccurrence(recurrence, dates.at(-1)!)!);
 	return dates.map(date => date.toISOString().slice(0, 16));
 }
 
@@ -77,8 +77,44 @@ describe('parsing recurring reminders', () => {
 		expect(parse('weekly report tomorrow at 9am')).toEqual(['weekly report', undefined, '2026-12-26T08:00']);
 	});
 
-	test.each(['x every monday until june', 'x every monday at 9am until june', 'x every day until friday', 'x every day for 2 weeks'])('%s is rejected because of the end date', input => {
-		expect(parseReminder(input, VIENNA, NOW).error).toBe('end-date');
+	test.each([
+		['x every monday until june', 'every Monday until 31 May 2027', '2026-12-28T08:00'],
+		['x every monday until the end of june', 'every Monday until 30 Jun 2027', '2026-12-28T08:00'],
+		// Today is friday
+		['x every day until friday', 'every day until 1 Jan 2027', '2026-12-26T08:00'],
+		['x every day at 9am for 2 weeks', 'every day until 8 Jan 2027', '2026-12-26T08:00'],
+		['x every day for the next three days', 'every day until 28 Dec 2026', '2026-12-26T08:00'],
+		['x every day until june 5 at 7am', 'every day until 5 Jun 2027', '2026-12-26T06:00'],
+		['x every day at 7am until june 5 at 9am', 'every day until 5 Jun 2027', '2026-12-26T06:00'],
+		['x every weekday until the end of next month', 'every weekday until 31 Jan 2027', '2026-12-28T08:00'],
+		['until march x every 3 days at 8pm', 'every 3 days until 28 Feb 2027', '2026-12-25T19:00'],
+		['x every month until 2028', 'every month until 31 Dec 2027', '2026-12-26T08:00'],
+		['x every month until the 15th of june', 'every month until 15 Jun 2027', '2026-12-26T08:00'],
+	])('%s ends', (input, recurrence, date) => {
+		expect(parse(input)).toEqual(['x', recurrence, date]);
+		// The text is used to edit reminders
+		const again = parseRepeat(recurrence, VIENNA, new Date(`${ date }Z`), NOW);
+		expect(typeof again === 'object' && formatRecurrence(again.recurrence)).toBe(recurrence);
+	});
+
+	test('hourly reminders can end at a time', () => {
+		const { recurrence } = parseReminder('x every hour until 5pm', VIENNA, NOW).reminder!;
+		expect(recurrence!.until?.toISOString()).toBe('2026-12-25T16:00:00.000Z');
+		expect(getNextOccurrence(recurrence!, new Date('2026-12-25T15:30:00Z'))?.toISOString()).toBe('2026-12-25T16:00:00.000Z');
+		expect(getNextOccurrence(recurrence!, new Date('2026-12-25T16:00:00Z'))).toBeUndefined();
+	});
+
+	test('"for 2 weeks" is exactly 14 days', () => {
+		const { reminderDate, recurrence } = parseReminder('x every day at 9am for 2 weeks', VIENNA, NOW).reminder!;
+		let amount = 0;
+		for (let date: Date | undefined = reminderDate; date; date = getNextOccurrence(recurrence!, date)) amount++;
+		expect(amount).toBe(14);
+	});
+
+	test('rejects ends that are unclear or too early', () => {
+		expect(parseReminder('x every day until 5pm', VIENNA, NOW).error).toBe('unclear-end');
+		expect(parseReminder('x every day until tomorrow', VIENNA, NOW).error).toBe('ends-early');
+		expect(parseReminder('x every year for 2 weeks', VIENNA, NOW).error).toBe('ends-early');
 	});
 
 	// Must not become a one-time reminder or lose a part of the phrase
@@ -133,9 +169,9 @@ describe('next occurrence', () => {
 
 	test('skips everything that was missed', () => {
 		const daily = { unit: 'day', interval: 1, anchor: new Date('2020-01-01T08:00:00Z'), timezone: VIENNA } as const;
-		expect(getNextOccurrence(daily, NOW).toISOString()).toBe('2026-12-26T08:00:00.000Z');
+		expect(getNextOccurrence(daily, NOW)?.toISOString()).toBe('2026-12-26T08:00:00.000Z');
 		const hourly = { unit: 'hour', interval: 5, anchor: new Date('2020-01-01T08:00:00Z'), timezone: VIENNA } as const;
-		const next = getNextOccurrence(hourly, NOW).getTime() - NOW.getTime();
+		const next = getNextOccurrence(hourly, NOW)!.getTime() - NOW.getTime();
 		expect(next).toBeGreaterThan(0);
 		expect(next).toBeLessThanOrEqual(5 * 3_600_000);
 	});

@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.1.0
+
+Version 2.1 is about what happens after a reminder was created: repeating reminders can end or skip a date, important ones keep asking until they're done, and finished ones can be brought back.
+
+### New features
+
+- End dates for repeating reminders, e.g. `standup every weekday at 9:30 until june` or `take antibiotics every day for 2 weeks`
+- *Skip next* for repeating reminders, without canceling the rest
+- *Remind until done*: sends a reminder again every 10 minutes until *Done* is pressed, for up to two hours. Available as button or via the `until-done` option of `/remindme`
+- Undo for *Done*
+- *Recently done* in `/list-reminders`, to snooze or restore reminders of the last 7 days
+- `/snooze-presets` for personal snooze buttons, e.g. `tomorrow morning`
+- `/help` with an overview of the main features, also by sending `help` as a direct message
+- Welcome message after the first reminder, to choose a timezone
+
+### Improvements
+
+- Much faster suggestions while typing, dates are calculated in well under a millisecond
+- Fewer database queries: reminders and settings are kept in memory for a short time, so typing and browsing lists rarely need the database
+- New layout for reminders and lists, with a button next to each reminder instead of a menu
+- Readable icons on the *Done* and *Cancel* buttons
+- `tomorrow morning` now means 8am instead of 6am, the same as `every morning`
+
+### Fixes
+
+- `/show-reminder` opening the wrong reminder if another one was sent while choosing
+
+### Migration
+
+- No manual steps required, existing reminders and buttons still work
+- The bot has to be the only one changing its database while it's running. Manual changes can take up to 10 minutes to be noticed
+
+### Known limitations
+
+- Personal snooze buttons are only used for messages to a single person
+
 ## 2.0.0
 
 Version 2 turns Chronos from a work in progress into a reliable, feature rich reminder bot. The main goals were to never silently lose a reminder, to support local time zones, improve natural language parsing, and to make reminders easy to manage after they've been created.

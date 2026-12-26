@@ -1,4 +1,5 @@
 import { ButtonInteraction, MessageFlags } from 'discord.js';
+import { updateLayout, noticeMessage } from '../components/layout';
 import { getCardView, renderReminderCard } from '../components/reminderCard';
 import { cancelOwnedReminder, findReminderById, removeUserFromReminder, restoreReminder } from '../utils/databaseAcces';
 import { notActiveText } from '../utils/reminders';
@@ -10,7 +11,7 @@ export async function cancelReminder(interaction: ButtonInteraction, reminderId:
 	// If user is the owner, cancel the reminder for everyone
 	const canceled = await cancelOwnedReminder(reminderId, userId);
 	if (canceled) {
-		await interaction.update(renderReminderCard(canceled, view, userId));
+		await updateLayout(interaction, renderReminderCard(canceled, view, userId));
 		return;
 	}
 
@@ -19,9 +20,9 @@ export async function cancelReminder(interaction: ButtonInteraction, reminderId:
 	if (updated) {
 		const content = '✅ Successfully removed you from this reminder.';
 		if (view === 'private') {
-			await interaction.update({ content, embeds: [], components: [] });
+			await updateLayout(interaction, noticeMessage(content));
 		} else {
-			await interaction.update(renderReminderCard(updated, view, userId));
+			await updateLayout(interaction, renderReminderCard(updated, view, userId));
 			await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
 		}
 		return;
@@ -39,5 +40,5 @@ export async function undoCancel(interaction: ButtonInteraction, reminderId: str
 		await interaction.reply({ content: '❌ Only the creator can restore this reminder, as long as it isn\'t in the past.', flags: MessageFlags.Ephemeral });
 		return;
 	}
-	await interaction.update(renderReminderCard(restored, getCardView(interaction), userId));
+	await updateLayout(interaction, renderReminderCard(restored, getCardView(interaction), userId));
 }

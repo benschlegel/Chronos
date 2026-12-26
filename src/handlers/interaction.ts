@@ -1,14 +1,19 @@
-import { ButtonInteraction, Interaction, MessageFlags, ModalSubmitInteraction } from 'discord.js';
+import { ButtonInteraction, Interaction, MessageFlags, ModalSubmitInteraction, StringSelectMenuInteraction } from 'discord.js';
 import { addRemindee } from '../buttonEvents/addRemindee';
 import { cancelReminder, undoCancel } from '../buttonEvents/cancelReminder';
 import { editReminder, submitEditReminder } from '../buttonEvents/editReminder';
-import { manageReminder, openList, selectReminder, showPage } from '../buttonEvents/listPage/showPage';
+import { openRecentReminder, showRecentList } from '../buttonEvents/listPage/recentReminders';
+import { manageReminder, openList, openReminder, selectReminder, showPage } from '../buttonEvents/listPage/showPage';
 import { refreshReminder } from '../buttonEvents/refreshReminder';
-import { deleteReminderMessage } from '../buttonEvents/sentReminder/deleteReminder';
+import { deleteReminderMessage, undoDone } from '../buttonEvents/sentReminder/deleteReminder';
 import { snoozeCustom, snoozeReminder, submitSnooze } from '../buttonEvents/sentReminder/snoozeReminder';
+import { skipNext } from '../buttonEvents/skipNext';
 import { toggleDelivery } from '../buttonEvents/toggleDelivery';
+import { changeUntilDone } from '../buttonEvents/toggleUntilDone';
 import { turnOffSummary } from '../commands/dailySummary';
 import { submitRemindMessage } from '../commands/remindMessage';
+import { submitSnoozePresets } from '../commands/snoozePresets';
+import { selectTimezone } from '../commands/timezone';
 import { ButtonCustomID, LegacyButtonCustomID, ModalCustomID, SelectCustomID } from '../types';
 import { stringify } from '../utils/functions';
 import { logError } from '../utils/logHelpers';
@@ -23,11 +28,17 @@ const buttonHandlers: Record<ButtonCustomID | LegacyButtonCustomID, ButtonHandle
 	'restore-reminder': undoCancel,
 	'toggle-delivery': toggleDelivery,
 	'refresh-reminder': refreshReminder,
+	'toggle-until-done': changeUntilDone,
+	'skip-next': skipNext,
 	'delete-reminder': deleteReminderMessage,
+	'undo-done': undoDone,
 	'snooze': snoozeReminder,
 	'snooze-custom': snoozeCustom,
 	'list-page': showPage,
 	'open-list': openList,
+	'open-reminder': openReminder,
+	'list-recent': showRecentList,
+	'open-recent': openRecentReminder,
 	'manage-reminder': manageReminder,
 	'disable-summary': turnOffSummary,
 	'previous-page': openList,
@@ -39,6 +50,12 @@ const modalHandlers: Record<ModalCustomID, (interaction: ModalSubmitInteraction,
 	'edit-reminder-modal': submitEditReminder,
 	'remind-message-modal': submitRemindMessage,
 	'snooze-modal': submitSnooze,
+	'snooze-presets-modal': submitSnoozePresets,
+};
+
+const selectHandlers: Record<SelectCustomID, (interaction: StringSelectMenuInteraction) => Promise<void>> = {
+	'select-reminder': selectReminder,
+	'select-timezone': selectTimezone,
 };
 
 /**
@@ -55,11 +72,12 @@ function getLegacyReminderId(interaction: ButtonInteraction) {
 export async function handleBotInteraction(interaction: Interaction) {
 	try {
 		if (interaction.isButton()) {
-			const [name, ...args] = interaction.customId.split(':');
+			const [name, id, ...args] = interaction.customId.split(':');
 			const handler = buttonHandlers[name as ButtonCustomID];
-			await handler?.(interaction, args[0] ?? getLegacyReminderId(interaction), args[1]);
+			// Snooze presets may contain a time like "9:30"
+			await handler?.(interaction, id ?? getLegacyReminderId(interaction), args.join(':'));
 		} else if (interaction.isStringSelectMenu()) {
-			if (interaction.customId === 'select-reminder' satisfies SelectCustomID) await selectReminder(interaction);
+			await selectHandlers[interaction.customId as SelectCustomID]?.(interaction);
 		} else if (interaction.isModalSubmit()) {
 			const [name, ...args] = interaction.customId.split(':');
 			await modalHandlers[name as ModalCustomID]?.(interaction, args);

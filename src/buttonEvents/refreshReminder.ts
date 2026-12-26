@@ -1,4 +1,5 @@
 import { ButtonInteraction, MessageFlags } from 'discord.js';
+import { updateLayout } from '../components/layout';
 import { getCardView, renderReminderCard } from '../components/reminderCard';
 import { findReminderById } from '../utils/databaseAcces';
 import { notActiveText } from '../utils/reminders';
@@ -9,5 +10,5 @@ export async function refreshReminder(interaction: ButtonInteraction, reminderId
 		await interaction.reply({ content: notActiveText, flags: MessageFlags.Ephemeral });
 		return;
 	}
-	await interaction.update(renderReminderCard(reminder, getCardView(interaction), interaction.user.id));
+	await updateLayout(interaction, renderReminderCard(reminder, getCardView(interaction), interaction.user.id));
 }

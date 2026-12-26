@@ -1,6 +1,8 @@
 import { ApplicationCommandType, ContextMenuCommandBuilder, MessageContextMenuCommandInteraction, ModalSubmitInteraction, MessageFlags, messageLink } from 'discord.js';
+import { asPrivate } from '../components/layout';
 import { contentInputId, remindMessageModal, whenInputId } from '../components/modals';
 import { renderReminderCard } from '../components/reminderCard';
+import { welcomeUser } from '../components/welcome';
 import { promNumRequests } from '../monitoring/prometheus';
 import { MessageCommand } from '../types';
 import { CreateReminder } from '../utils/DBTypes';
@@ -59,5 +61,6 @@ export async function submitRemindMessage(interaction: ModalSubmitInteraction, [
 		messageUrl: interaction.guildId ? messageLink(channelId, messageId, interaction.guildId) : messageLink(channelId, messageId),
 	};
 
-	await saveAndConfirm(reminder, () => interaction.reply({ ...renderReminderCard(reminder, 'private', userId, timezoneHint), flags: MessageFlags.Ephemeral }));
+	await saveAndConfirm(reminder, () => interaction.reply(asPrivate(renderReminderCard(reminder, 'private', userId, timezoneHint))));
+	await welcomeUser(userId, timezoneHint, welcome => interaction.followUp(asPrivate(welcome)));
 }

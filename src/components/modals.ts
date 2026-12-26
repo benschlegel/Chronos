@@ -4,11 +4,13 @@ import { CreateReminder, Recurrence } from '../utils/DBTypes';
 import { MAX_REMINDER_LENGTH } from '../utils/constants';
 import { truncate } from '../utils/functions';
 import { formatRecurrence } from '../utils/recurrence';
+import { MAX_PRESET_LENGTH } from '../utils/snooze';
 import { formatInTimezone } from '../utils/time';
 
 export const whenInputId = 'when';
 export const contentInputId = 'content';
 export const repeatInputId = 'repeat';
+export const presetInputIds = ['first', 'second', 'third'] as const;
 
 function whenInput(timezone: string, value?: string) {
 	const input = new TextInputBuilder()
@@ -39,7 +41,7 @@ function repeatInput(recurrence?: Recurrence) {
 		.setMaxLength(100)
 		.setRequired(false);
 	if (recurrence) input.setValue(formatRecurrence(recurrence));
-	return new LabelBuilder().setLabel('Repeat?').setDescription('e.g. "every monday" or "every 2 weeks", leave empty to not repeat').setTextInputComponent(input);
+	return new LabelBuilder().setLabel('Repeat?').setDescription('e.g. "every monday" or "every day until june", leave empty to not repeat').setTextInputComponent(input);
 }
 
 function modal(customId: ModalCustomID, args: string[], title: string) {
@@ -53,6 +55,20 @@ export function editReminderModal(reminder: CreateReminder, timezone: string) {
 
 export function snoozeModal(reminderId: string, timezone: string) {
 	return modal('snooze-modal', [reminderId], 'Snooze reminder').addLabelComponents(whenInput(timezone));
+}
+
+export function snoozePresetsModal(presets: string[]) {
+	return modal('snooze-presets-modal', [], 'Snooze buttons').addLabelComponents(presetInputIds.map((id, i) => {
+		const input = new TextInputBuilder()
+			.setCustomId(id)
+			.setStyle(TextInputStyle.Short)
+			.setPlaceholder(['30 min', 'tomorrow morning', 'monday at 9am'][i])
+			.setMaxLength(MAX_PRESET_LENGTH)
+			.setRequired(false);
+		if (presets[i]) input.setValue(presets[i]);
+		const label = new LabelBuilder().setLabel(`Button ${ i + 1 }`).setTextInputComponent(input);
+		return i === 0 ? label.setDescription('Leave everything empty to go back to the defaults') : label;
+	}));
 }
 
 export function remindMessageModal(channelId: string, messageId: string, content: string, timezone: string) {

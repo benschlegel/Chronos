@@ -1,5 +1,7 @@
 import { AutocompleteInteraction, ChatInputCommandInteraction, CommandInteractionOption, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { asPrivate } from '../components/layout';
 import { getCardView, renderReminderCard } from '../components/reminderCard';
+import { welcomeUser } from '../components/welcome';
 import { promNumRequests } from '../monitoring/prometheus';
 import { SlashCommand } from '../types';
 import { MAX_REMINDER_LENGTH } from '../utils/constants';
@@ -16,6 +18,7 @@ import { userCommandContexts, userCommandInstalls } from './contexts';
 const optionTitle = 'reminder';
 const optionMention = 'mention';
 const optionDelivery = 'deliver-in-dm';
+const optionUntilDone = 'until-done';
 
 // Discord limit for autocomplete names and values
 const MAX_CHOICE_LENGTH = 100;
@@ -72,6 +75,11 @@ const command: SlashCommand = {
 			option
 				.setName(optionDelivery)
 				.setDescription('Send the reminder via DM (default) or in this channel')
+				.setRequired(false))
+		.addBooleanOption(option =>
+			option
+				.setName(optionUntilDone)
+				.setDescription('Remind again every 10 minutes until you press "Done"')
 				.setRequired(false)),
 
 	async autocomplete(interaction: AutocompleteInteraction) {
@@ -129,16 +137,17 @@ const command: SlashCommand = {
 			sendInOriginalChannel,
 			isComplete: false,
 		};
+		if (interaction.options.getBoolean(optionUntilDone)) reminder.untilDone = true;
 		if (mention) reminder.mention = mention.value as string;
 
 		if (external) {
 			// Others can't join, because the bot might not be able to send them a DM
 			reminder.isPrivate = true;
-			await saveAndConfirm(reminder, () => interaction.reply({ ...renderReminderCard(reminder, 'private', userId, timezoneHint), flags: MessageFlags.Ephemeral }));
-			return;
+			await saveAndConfirm(reminder, () => interaction.reply(asPrivate(renderReminderCard(reminder, 'private', userId, timezoneHint))));
+		} else {
+			await saveAndConfirm(reminder, () => interaction.reply(renderReminderCard(reminder, getCardView(interaction), userId, timezoneHint)));
 		}
-
-		await saveAndConfirm(reminder, () => interaction.reply(renderReminderCard(reminder, getCardView(interaction), userId, timezoneHint)));
+		await welcomeUser(userId, timezoneHint, welcome => interaction.followUp(asPrivate(welcome)));
 	},
 };
 

@@ -1,4 +1,5 @@
 import { ButtonInteraction, MessageFlags } from 'discord.js';
+import { updateLayout } from '../components/layout';
 import { getCardView, renderReminderCard } from '../components/reminderCard';
 import { updateUserbase } from '../monitoring/prometheus';
 import { addReceiverToReminder, findReminderById } from '../utils/databaseAcces';
@@ -25,6 +26,6 @@ export async function addRemindee(interaction: ButtonInteraction, reminderId: st
 		return;
 	}
 
-	await interaction.update(renderReminderCard(updated, getCardView(interaction), userId));
+	await updateLayout(interaction, renderReminderCard(updated, getCardView(interaction), userId));
 	await interaction.followUp({ content: '✅ You will be reminded of this.', flags: MessageFlags.Ephemeral });
 }

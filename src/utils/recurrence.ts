@@ -1,5 +1,5 @@
 import { Recurrence, RecurrenceUnit } from './DBTypes';
-import { getTimezoneOffset } from './time';
+import { formatDay, formatInTimezone, getTimezoneOffset } from './time';
 
 export const MIN_REPEAT_MINUTES = 15;
 const DEFAULT_HOUR = 9;
@@ -9,7 +9,7 @@ const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'frid
 const WEEKDAYS = [1, 2, 3, 4, 5];
 const WEEKEND = [0, 6];
 export const DAY_TIMES: Record<string, number> = { morning: 8, afternoon: 15, evening: 19, night: 22 };
-const NUMBERS: Record<string, number> = {
+export const NUMBERS: Record<string, number> = {
 	other: 2, second: 2, third: 3, fourth: 4, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30,
 };
 
@@ -250,10 +250,19 @@ export function getFirstOccurrence(phrase: RecurrencePhrase, found: FoundDate | 
 }
 
 /**
- * Calculates the next time a recurring reminder is due.
+ * Calculates the next time a recurring reminder is due
+ * @returns undefined if it doesn't repeat anymore
+ */
+export function getNextOccurrence(recurrence: Recurrence, after: Date) {
+	const next = findNextOccurrence(recurrence, after);
+	return recurrence.until && next > recurrence.until ? undefined : next;
+}
+
+/**
+ * Ignores when the reminder ends.
  * Uses the clock time of the timezone, so "9am" stays "9am" if the clocks change.
  */
-export function getNextOccurrence(recurrence: Recurrence, after: Date): Date {
+function findNextOccurrence(recurrence: Recurrence, after: Date): Date {
 	const { unit, interval, days, anchor, timezone } = recurrence;
 	if (after < anchor) return anchor;
 
@@ -298,7 +307,14 @@ export function getNextOccurrence(recurrence: Recurrence, after: Date): Date {
 /**
  * Describes a recurrence. The result can be parsed again.
  */
-export function formatRecurrence({ unit, interval, days }: RecurrenceRule) {
+export function formatRecurrence({ until, timezone, ...rule }: RecurrenceRule & Partial<Pick<Recurrence, 'until' | 'timezone'>>) {
+	if (!until || !timezone) return formatRule(rule);
+	const { hour, minute } = toWallTime(until, timezone);
+	const isEndOfDay = hour === 23 && minute === 59;
+	return `${ formatRule(rule) } until ${ isEndOfDay ? formatDay(until, timezone) : formatInTimezone(until, timezone) }`;
+}
+
+function formatRule({ unit, interval, days }: RecurrenceRule) {
 	if (days) {
 		const key = days.join();
 		if (interval === 1 && key === WEEKDAYS.join()) return 'every weekday';

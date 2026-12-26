@@ -1,11 +1,12 @@
 import { ButtonInteraction, MessageFlags, StringSelectMenuInteraction } from 'discord.js';
+import { asPrivate, updateLayout } from '../../components/layout';
 import { renderReminderCard } from '../../components/reminderCard';
 import { renderReminderList } from '../../components/reminderList';
 import { findReminderById } from '../../utils/databaseAcces';
 import { notActiveText } from '../../utils/reminders';
 
 export async function showPage(interaction: ButtonInteraction, page: string) {
-	await interaction.update(await renderReminderList(interaction.user.id, Number(page) || 1));
+	await updateLayout(interaction, await renderReminderList(interaction.user.id, Number(page) || 1));
 }
 
 /**
@@ -13,7 +14,7 @@ export async function showPage(interaction: ButtonInteraction, page: string) {
  * Also used for lists sent before v2, which were visible to everyone.
  */
 export async function openList(interaction: ButtonInteraction) {
-	await interaction.reply({ ...await renderReminderList(interaction.user.id, 1), flags: MessageFlags.Ephemeral });
+	await interaction.reply(asPrivate(await renderReminderList(interaction.user.id, 1)));
 }
 
 /**
@@ -27,16 +28,21 @@ export async function manageReminder(interaction: ButtonInteraction, reminderId:
 		await interaction.reply({ content, flags: MessageFlags.Ephemeral });
 		return;
 	}
-	await interaction.reply({ ...renderReminderCard(reminder, 'private', userId), flags: MessageFlags.Ephemeral });
+	await interaction.reply(asPrivate(renderReminderCard(reminder, 'private', userId)));
 }
 
+/** Used by lists sent before v2.1 */
 export async function selectReminder(interaction: StringSelectMenuInteraction) {
+	await openReminder(interaction, interaction.values[0]);
+}
+
+export async function openReminder(interaction: ButtonInteraction | StringSelectMenuInteraction, reminderId: string) {
 	const userId = interaction.user.id;
-	const reminder = await findReminderById(interaction.values[0]);
+	const reminder = await findReminderById(reminderId);
 	if (!reminder || reminder.isComplete || !reminder.receiverIds.includes(userId)) {
-		await interaction.update(await renderReminderList(userId, 1));
+		await updateLayout(interaction, await renderReminderList(userId, 1));
 		await interaction.followUp({ content: notActiveText, flags: MessageFlags.Ephemeral });
 		return;
 	}
-	await interaction.update(renderReminderCard(reminder, 'private', userId));
+	await updateLayout(interaction, renderReminderCard(reminder, 'private', userId));
 }

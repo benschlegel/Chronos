@@ -1,4 +1,5 @@
 import { ButtonInteraction, MessageFlags } from 'discord.js';
+import { updateLayout } from '../components/layout';
 import { getCardView, renderReminderCard } from '../components/reminderCard';
 import { findReminderById, toggleReminderDelivery } from '../utils/databaseAcces';
 import { canPostInChannel } from '../utils/functions';
@@ -25,5 +26,5 @@ export async function toggleDelivery(interaction: ButtonInteraction, reminderId:
 
 	const updated = await toggleReminderDelivery(reminderId, userId);
 	if (!updated) return fail(notActiveText);
-	await interaction.update(renderReminderCard(updated, getCardView(interaction), userId));
+	await updateLayout(interaction, renderReminderCard(updated, getCardView(interaction), userId));
 }

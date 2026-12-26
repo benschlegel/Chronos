@@ -1,9 +1,9 @@
-import { APIEmbedField, BaseInteraction, EmbedBuilder, MessageFlags, MessageFlagsBitField, TimestampStyles, time } from 'discord.js';
+import { BaseInteraction, MessageFlags, MessageFlagsBitField, TimestampStyles, time } from 'discord.js';
 import { CreateReminder } from '../utils/DBTypes';
 import { truncate } from '../utils/functions';
 import { formatRecurrence } from '../utils/recurrence';
-import { OriginalReminderEmbed } from './embeds';
-import { addRemindeeButton, buttonRow, cancelButton, editButton, listPageButton, refreshButton, restoreButton, toggleDeliveryButton } from './buttons';
+import { addRemindeeButton, buttonRow, cancelButton, editButton, listPageButton, refreshButton, restoreButton, skipButton, toggleDeliveryButton, toggleUntilDoneButton } from './buttons';
+import { createContainer, layoutMessage, textBlock } from './layout';
 
 /**
  * public: message in a channel, everyone can use the buttons
@@ -28,40 +28,26 @@ export function getCardView(interaction: BaseInteraction): CardView {
  */
 export function renderReminderCard(reminder: CreateReminder, view: CardView, viewerId?: string, timezoneHint?: string) {
 	const [ownerId] = reminder.receiverIds;
-	const embed = EmbedBuilder.from(OriginalReminderEmbed)
-		.setDescription(`### ${reminder.isCanceled ? '❌' : '⏳'} ${truncate(reminder.reminderContent || 'Reminder', 1500)}`);
-
-	const fields: APIEmbedField[] = [];
+	const lines: string[] = [];
 	if (reminder.isCanceled) {
-		fields.push({ name: 'Canceled', value: 'You won\'t be reminded of this.' });
+		lines.push('**Canceled** – you won\'t be reminded of this.');
 	} else {
-		fields.push(
-			{ name: '📅 When', value: `${time(reminder.reminderDate, TimestampStyles.LongDateTime)}\n${time(reminder.reminderDate, TimestampStyles.RelativeTime)}` },
-			{ name: '📬 Delivery', value: reminder.sendInOriginalChannel ? `In <#${reminder.channelId}>` : 'Via DM', inline: true },
+		lines.push(
+			`📅 ${ time(reminder.reminderDate, TimestampStyles.LongDateTime) } · ${ time(reminder.reminderDate, TimestampStyles.RelativeTime) }`,
+			`📬 ${ reminder.sendInOriginalChannel ? `In <#${ reminder.channelId }>` : 'Via DM' }`,
 		);
-		if (reminder.recurrence) {
-			fields.push({ name: '🔁 Repeats', value: formatRecurrence(reminder.recurrence), inline: true });
-		}
-		if (view !== 'dm') {
-			fields.push({ name: '👥 For', value: truncate(reminder.receiverIds.map(id => `<@${id}>`).join(' '), 1000), inline: true });
-		}
-		if (reminder.messageUrl) {
-			fields.push({ name: '🔗 About', value: `[Jump to message](${reminder.messageUrl})`, inline: true });
-		}
-	}
-	embed.addFields(fields);
-
-	if (timezoneHint) {
-		embed.setFooter({ text: `Using ${timezoneHint} time. Wrong? Use /timezone` });
+		if (reminder.recurrence) lines.push(`🔁 Repeats ${ formatRecurrence(reminder.recurrence) }`);
+		if (reminder.untilDone) lines.push('🔔 Reminds again until it\'s done');
+		if (view !== 'dm') lines.push(`👥 ${ truncate(reminder.receiverIds.map(id => `<@${ id }>`).join(' '), 1200) }`);
+		if (reminder.messageUrl) lines.push(`🔗 [Jump to message](${ reminder.messageUrl })`);
 	}
 
-	return {
-		// Reminders before v2 used the content for explanations
-		content: '',
-		embeds: [embed],
-		components: getCardButtons(reminder, view, viewerId === ownerId),
-		allowedMentions: { parse: [] },
-	};
+	const container = createContainer().addTextDisplayComponents(
+		textBlock(`### ${ reminder.isCanceled ? '✕' : '⏳' } ${ truncate(reminder.reminderContent || 'Reminder', 1500) }`),
+		textBlock(lines.join('\n')),
+	);
+	if (timezoneHint) container.addTextDisplayComponents(textBlock(`-# Using ${ timezoneHint } time. Wrong? Use /timezone`));
+	return layoutMessage(container, getCardButtons(reminder, view, viewerId === ownerId));
 }
 
 function getCardButtons(reminder: CreateReminder, view: CardView, isOwner: boolean) {
@@ -76,16 +62,19 @@ function getCardButtons(reminder: CreateReminder, view: CardView, isOwner: boole
 	const canToggle = reminder.guildId !== null;
 	const toggle = canToggle ? [toggleDeliveryButton(id, reminder.sendInOriginalChannel)] : [];
 
+	const untilDone = toggleUntilDoneButton(id, Boolean(reminder.untilDone));
+	const skip = reminder.recurrence ? [skipButton(reminder)] : [];
+
 	switch (view) {
 	case 'public':
 		return [
 			buttonRow(addRemindeeButton(id), editButton(id), ...toggle),
-			buttonRow(cancelButton(id, 'Cancel / leave'), refreshButton(id)),
+			buttonRow(untilDone, ...skip, cancelButton(id, 'Cancel / leave'), refreshButton(id)),
 		];
 	case 'private':
 		if (!isOwner) return [buttonRow(cancelButton(id, 'Leave reminder'), allRemindersButton)];
-		return [buttonRow(editButton(id), ...toggle, cancelButton(id, 'Cancel reminder'), allRemindersButton)];
+		return [buttonRow(editButton(id), ...toggle, untilDone, ...skip), buttonRow(cancelButton(id, 'Cancel reminder'), allRemindersButton)];
 	case 'dm':
-		return [buttonRow(editButton(id), ...toggle, cancelButton(id, 'Cancel reminder'))];
+		return [buttonRow(editButton(id), ...toggle, untilDone, ...skip), buttonRow(cancelButton(id, 'Cancel reminder'))];
 	}
 }

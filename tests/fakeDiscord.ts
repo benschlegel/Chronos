@@ -21,6 +21,16 @@ export const createId = () => String(nextId++);
 
 const user = (id: string) => ({ id, username: `user${ id.slice(-1) }`, discriminator: '0', global_name: null, avatar: null, bot: id === BOT });
 
+/** All components of a message, no matter how deep they are nested */
+export function getComponents(data: any): any[] {
+	return (data.components ?? []).flatMap((component: any) => [component, ...getComponents(component), ...(component.accessory ? [component.accessory] : [])]);
+}
+
+export const getText = (data: any) => getComponents(data).filter(component => component.type === 10).map(component => component.content).join('\n');
+
+/** Names of all buttons and menus */
+export const customIds = (data: any) => getComponents(data).filter(component => component.custom_id).map(component => component.custom_id.split(':')[0]);
+
 /**
  * Uses the real discord.js, only the HTTP requests to discord are replaced
  */

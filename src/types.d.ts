@@ -13,11 +13,11 @@ export interface MessageCommand {
 
 // Custom ids can contain arguments separated by ":" (e.g. "edit-reminder:<reminder id>")
 export type ButtonCustomID = 'add-remindee' | 'edit-reminder' | 'cancel-reminder' | 'restore-reminder' | 'toggle-delivery' | 'refresh-reminder'
-	| 'list-page' | 'open-list' | 'manage-reminder' | 'delete-reminder' | 'snooze' | 'snooze-custom' | 'disable-summary';
+	| 'toggle-until-done' | 'skip-next' | 'open-reminder' | 'list-recent' | 'open-recent' | 'undo-done' | 'list-page' | 'open-list' | 'manage-reminder' | 'delete-reminder' | 'snooze' | 'snooze-custom' | 'disable-summary';
 
 // Used by messages sent before v2
 export type LegacyButtonCustomID = 'previous-page' | 'next-page' | 'refresh-page';
 
-export type SelectCustomID = 'select-reminder';
+export type SelectCustomID = 'select-reminder' | 'select-timezone';
 
-export type ModalCustomID = 'edit-reminder-modal' | 'remind-message-modal' | 'snooze-modal';
+export type ModalCustomID = 'edit-reminder-modal' | 'remind-message-modal' | 'snooze-modal' | 'snooze-presets-modal';

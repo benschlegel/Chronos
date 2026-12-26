@@ -5,10 +5,12 @@ import { handleBotInteraction } from '../src/handlers/interaction';
 import { createReminder, findReminderById, getAllUserReminders, getGuildSettings, getUserSettings, setReminderDone, updateGuildSettings, updateUserSettings } from '../src/utils/databaseAcces';
 import { CreateReminder } from '../src/utils/DBTypes';
 import { formatClock } from '../src/utils/time';
-import { ALICE, BOB, CHANNEL, createFakeDiscord, createId, GUILD, LOCKED_CHANNEL, MEMBER_PERMISSIONS, OTHER_CHANNEL, READ_ONLY, ROLE } from './fakeDiscord';
+import { ALICE, BOB, CHANNEL, createFakeDiscord, createId, customIds, getComponents, getText, GUILD, LOCKED_CHANNEL, MEMBER_PERMISSIONS, OTHER_CHANNEL, READ_ONLY, ROLE } from './fakeDiscord';
 
 const HOUR = 3_600_000;
 const EPHEMERAL = 64;
+// Private messages that only consist of components
+const PRIVATE_LAYOUT = EPHEMERAL | (1 << 15);
 const MENTION_EVERYONE = String(BigInt(MEMBER_PERMISSIONS) | (1n << 17n));
 let discord: ReturnType<typeof createFakeDiscord>;
 
@@ -34,28 +36,27 @@ async function addReminder(changes: Partial<CreateReminder> = {}) {
 	return reminder;
 }
 
-const customIds = (data: any) => data.components.flatMap((row: any) => row.components).map((component: any) => component.custom_id.split(':')[0]);
 const reminderOption = (value: string) => ({ name: 'reminder', type: 3, value });
 
 describe('commands', () => {
 	test('command definitions are valid', () => {
-		expect(getCommandData().map(command => command.name).sort()).toEqual(['Remind me about this', 'daily-summary', 'list-reminders', 'remindme', 'server-settings', 'show-reminder', 'timezone']);
+		expect(getCommandData().map(command => command.name).sort()).toEqual(['Remind me about this', 'daily-summary', 'help', 'list-reminders', 'remindme', 'server-settings', 'show-reminder', 'snooze-presets', 'timezone']);
 	});
 
 	test('/remindme saves and confirms the reminder', async () => {
 		const interaction = discord.command('remindme', [reminderOption('call mom in 2 hours')]);
 		const { type, data } = await handle(interaction);
 		expect(type).toBe(4);
-		expect(data.embeds[0].description).toContain('call mom');
-		expect(data.embeds[0].footer.text).toContain('Europe/Vienna');
-		expect(customIds(data)).toEqual(['add-remindee', 'edit-reminder', 'toggle-delivery', 'cancel-reminder', 'refresh-reminder']);
+		expect(getText(data)).toContain('call mom');
+		expect(getText(data)).toContain('Using Europe/Vienna');
+		expect(customIds(data)).toEqual(['add-remindee', 'edit-reminder', 'toggle-delivery', 'toggle-until-done', 'cancel-reminder', 'refresh-reminder']);
 		expect(await findReminderById(interaction.id)).toMatchObject({ reminderContent: 'call mom', receiverIds: [ALICE], sendInOriginalChannel: false, guildId: GUILD });
 	});
 
 	test('/remindme in DMs', async () => {
 		const interaction = discord.command('remindme', [reminderOption('in 2 hours')], { inDM: true });
 		const { data } = await handle(interaction);
-		expect(customIds(data)).toEqual(['edit-reminder', 'cancel-reminder']);
+		expect(customIds(data)).toEqual(['edit-reminder', 'toggle-until-done', 'cancel-reminder']);
 		expect(await findReminderById(interaction.id)).toMatchObject({ reminderContent: 'Reminder', guildId: null });
 	});
 
@@ -103,20 +104,27 @@ describe('commands', () => {
 		const preview = await handle(discord.autocomplete('remindme', reminderOption('call mom in 2 hours')));
 		expect(preview).toMatchObject({ type: 8, data: { choices: [{ value: 'call mom in 2 hours' }] } });
 
-		await addReminder({ receiverIds: ['searcher'] });
-		const interaction = discord.autocomplete('show-reminder', { name: 'index', type: 4, value: 'MOM' });
+		const { _id } = await addReminder({ receiverIds: ['searcher'] });
+		const interaction = discord.autocomplete('show-reminder', { name: 'reminder', type: 3, value: 'MOM' });
 		interaction.user.id = 'searcher';
-		expect((await handle(interaction)).data.choices).toMatchObject([{ value: 1 }]);
+		expect((await handle(interaction)).data.choices).toMatchObject([{ value: _id }]);
 	});
 
 	test('/show-reminder shows the reminder privately', async () => {
 		const userId = '200000000000000008';
-		await addReminder({ receiverIds: [userId] });
-		const show = (value: number) => handle(discord.command('show-reminder', [{ name: 'index', type: 4, value }], { userId }));
-		const { data } = await show(1);
-		expect(data.flags).toBe(EPHEMERAL);
-		expect(data.embeds[0].description).toContain('call mom');
-		expect((await show(2)).data.content).toContain('❌');
+		const later = await addReminder({ receiverIds: [userId], reminderContent: 'dentist' });
+		const first = await addReminder({ receiverIds: [userId], reminderDate: new Date(Date.now() + HOUR / 2) });
+		const show = (value: string) => handle(discord.command('show-reminder', [{ name: 'reminder', type: 3, value }], { userId }));
+		expect((await show(later._id)).data.flags).toBe(PRIVATE_LAYOUT);
+		for (const input of ['2', 'DENT']) expect(getText((await show(input)).data)).toContain('dentist');
+		for (const input of ['3', 'x', '0']) expect((await show(input)).data.content).toContain('❌');
+
+		// A suggestion still leads to the same reminder if others were sent in the meantime
+		await setReminderDone(first);
+		expect(getText((await show(later._id)).data)).toContain('dentist');
+		expect((await show(first._id)).data.content).toContain('❌');
+		const { _id: foreign } = await addReminder({ receiverIds: [BOB] });
+		expect((await show(foreign)).data.content).toContain('❌');
 	});
 
 	test('/timezone changes how times are understood', async () => {
@@ -124,7 +132,7 @@ describe('commands', () => {
 		const interaction = discord.command('remindme', [reminderOption('x tomorrow at 9am')], { userId: BOB });
 		const { data } = await handle(interaction);
 		expect((await findReminderById(interaction.id))?.reminderDate.getUTCHours()).toBe(0);
-		expect(data.embeds[0].footer).toBeUndefined();
+		expect(getText(data)).not.toContain('Using');
 		await updateUserSettings(BOB, { timezone: 'Europe/Vienna' });
 
 		const invalid = await handle(discord.command('timezone', [{ name: 'timezone', type: 3, value: 'middle earth' }]));
@@ -139,7 +147,7 @@ describe('commands', () => {
 
 		const submit = discord.modal(data.custom_id, { when: 'in 2 hours', content: 'Review PR' });
 		const confirmation = await handle(submit);
-		expect(confirmation.data.flags).toBe(EPHEMERAL);
+		expect(confirmation.data.flags).toBe(PRIVATE_LAYOUT);
 		expect(await findReminderById(submit.id)).toMatchObject({
 			reminderContent: 'Review PR', isPrivate: true, messageUrl: `https://discord.com/channels/${ GUILD }/${ CHANNEL }/${ message.id }`,
 		});
@@ -151,7 +159,7 @@ describe('buttons', () => {
 		const { _id } = await addReminder();
 		const joined = await handle(discord.button(`add-remindee:${ _id }`, { userId: BOB }));
 		expect(joined.type).toBe(7);
-		expect(joined.data.embeds[0].fields.at(-1).value).toContain(BOB);
+		expect(getText(joined.data)).toContain(BOB);
 		expect(joined.followUps[0].flags).toBe(EPHEMERAL);
 
 		for (const action of ['edit-reminder', 'toggle-delivery', 'add-remindee']) {
@@ -170,7 +178,7 @@ describe('buttons', () => {
 		// The guild is owned by alice, who is allowed to write everywhere. The permissions of whoever joins don't matter.
 		const denied = await addReminder({ channelId: LOCKED_CHANNEL, receiverIds: [BOB] });
 		const { data } = await handle(discord.button(`add-remindee:${ denied._id }`, { userId: ALICE }));
-		expect(JSON.stringify(data.embeds)).toContain('Via DM');
+		expect(getText(data)).toContain('Via DM');
 		expect(await findReminderById(denied._id)).toMatchObject({ receiverIds: [BOB, ALICE], sendInOriginalChannel: false });
 	});
 
@@ -180,7 +188,7 @@ describe('buttons', () => {
 		expect(denied.data.flags).toBe(EPHEMERAL);
 		const { type, data } = await handle(discord.button(`toggle-delivery:${ _id }`));
 		expect(type).toBe(7);
-		expect(JSON.stringify(data.embeds)).toContain(`In <#${ CHANNEL }>`);
+		expect(getText(data)).toContain(`In <#${ CHANNEL }>`);
 		expect((await findReminderById(_id))?.sendInOriginalChannel).toBe(true);
 	});
 
@@ -228,9 +236,10 @@ describe('buttons', () => {
 	test('buttons of messages sent before v2 still work', async () => {
 		const { _id } = await addReminder({ guildId: undefined });
 		const fromFooter = await handle(discord.button('refresh-reminder', { message: { embeds: [{ footer: { text: _id } }] } }));
-		expect(fromFooter.type).toBe(7);
+		// Discord rejects the new layout if the old content isn't removed
+		expect(fromFooter).toMatchObject({ type: 7, data: { content: null, embeds: [], flags: 1 << 15 } });
 		const list = await handle(discord.button('next-page', { message: { embeds: [{ footer: { text: 'Page 1/2' } }] } }));
-		expect(list).toMatchObject({ type: 4, data: { flags: EPHEMERAL } });
+		expect(list).toMatchObject({ type: 4, data: { flags: PRIVATE_LAYOUT } });
 	});
 
 	test('snoozing creates a new reminder, only for people who were reminded', async () => {
@@ -239,7 +248,7 @@ describe('buttons', () => {
 		await setReminderDone(reminder);
 
 		const interaction = discord.button(`snooze:${ _id }:60`, { userId: BOB });
-		expect((await handle(interaction)).data.flags).toBe(EPHEMERAL);
+		expect((await handle(interaction)).data.flags).toBe(PRIVATE_LAYOUT);
 		const snoozed = await findReminderById(interaction.id);
 		expect(snoozed).toMatchObject({ receiverIds: [BOB], reminderContent: 'call mom', sendInOriginalChannel: true });
 		expect(Math.abs(snoozed!.reminderDate.getTime() - Date.now() - HOUR)).toBeLessThan(10_000);
@@ -266,7 +275,8 @@ describe('buttons', () => {
 		const mentions = [{ id: ALICE, username: 'alice', discriminator: '0' }];
 		expect((await handle(discord.button(`delete-reminder:${ _id }`, { userId: BOB, message: { mentions } }))).data.flags).toBe(EPHEMERAL);
 		await handleBotInteraction(discord.button(`delete-reminder:${ _id }`, { message: { mentions } }));
-		expect(discord.requests.at(-1)?.method).toBe('DELETE');
+		expect(discord.requests.at(-2)?.method).toBe('DELETE');
+		expect(customIds(discord.requests.at(-1)!.body)).toEqual(['undo-done']);
 	});
 
 	test('only the creator can remove a message that others still need', async () => {
@@ -274,7 +284,8 @@ describe('buttons', () => {
 		const message = { mentions: [ALICE, BOB].map(id => ({ id, username: id, discriminator: '0' })) };
 		expect((await handle(discord.button(`delete-reminder:${ _id }`, { userId: BOB, message }))).data.content).toContain('Others');
 		await handleBotInteraction(discord.button(`delete-reminder:${ _id }`, { message }));
-		expect(discord.requests.at(-1)?.method).toBe('DELETE');
+		expect(discord.requests.at(-2)?.method).toBe('DELETE');
+		expect(customIds(discord.requests.at(-1)!.body)).toEqual(['undo-done']);
 	});
 
 	test('failures are reported to the user', async () => {
@@ -289,19 +300,22 @@ describe('list', () => {
 		for (let i = 1; i <= 7; i++) await addReminder({ receiverIds: [userId], reminderContent: `task ${ i }`, reminderDate: new Date(Date.now() + i * HOUR) });
 
 		const first = await handle(discord.command('list-reminders', [], { userId }));
-		expect(first.data.flags).toBe(EPHEMERAL);
-		expect(first.data.embeds[0].footer.text).toBe('Page 1/2 · 7 reminders');
-		const [select, buttons] = first.data.components;
-		expect(select.components[0].options).toHaveLength(5);
+		expect(first.data.flags).toBe(PRIVATE_LAYOUT);
+		expect(getText(first.data)).toContain('Page 1/2 · 7 reminders');
+		const buttons = getComponents(first.data).filter(component => component.custom_id);
+		expect(buttons.filter(({ custom_id: id }) => id.startsWith('open-reminder'))).toHaveLength(5);
 
 		const message = { flags: EPHEMERAL };
-		const second = await handle(discord.button(buttons.components[1].custom_id, { userId, message }));
+		const second = await handle(discord.button(buttons.find(({ custom_id: id }) => id.endsWith('next')).custom_id, { userId, message }));
 		expect(second.type).toBe(7);
-		expect(second.data.embeds[0].description).toContain('6️⃣ **task 6**');
+		expect(getText(second.data)).toContain('6️⃣ **task 6**');
 
-		const card = await handle(discord.select('select-reminder', select.components[0].options[0].value, { userId, message }));
-		expect(card.data.embeds[0].description).toContain('task 1');
-		expect(customIds(card.data)).toEqual(['edit-reminder', 'toggle-delivery', 'cancel-reminder', 'list-page']);
+		const card = await handle(discord.button(buttons[0].custom_id, { userId, message }));
+		expect(getText(card.data)).toContain('task 1');
+		expect(customIds(card.data)).toEqual(['edit-reminder', 'toggle-delivery', 'toggle-until-done', 'cancel-reminder', 'list-page']);
+		// Lists sent before v2.1 use a menu
+		const id = buttons[0].custom_id.split(':')[1];
+		expect(getText((await handle(discord.select('select-reminder', id, { userId, message }))).data)).toContain('task 1');
 	});
 
 	test('does not show reminders of others', async () => {
@@ -316,7 +330,7 @@ describe('recurring reminders', () => {
 	test('can be created and are displayed', async () => {
 		const interaction = discord.command('remindme', [reminderOption('standup every weekday at 9:30')]);
 		const { data } = await handle(interaction);
-		expect(JSON.stringify(data.embeds)).toContain('every weekday');
+		expect(getText(data)).toContain('every weekday');
 		expect(await findReminderById(interaction.id)).toMatchObject({ reminderContent: 'standup', recurrence: { unit: 'week', days: [1, 2, 3, 4, 5], timezone: 'Europe/Vienna' } });
 
 		const preview = await handle(discord.autocomplete('remindme', reminderOption('standup every weekday at 9:30')));
@@ -334,7 +348,9 @@ describe('recurring reminders', () => {
 		expect(await findReminderById(_id)).toMatchObject({ reminderDate, recurrence: { unit: 'week', days: [1, 4], anchor: reminderDate } });
 		expect((await edit('sometimes')).data.flags).toBe(EPHEMERAL);
 		expect((await edit('every minute')).data.flags).toBe(EPHEMERAL);
-		expect((await edit('every day until june')).data.flags).toBe(EPHEMERAL);
+		expect((await edit('every day until 5pm')).data.flags).toBe(EPHEMERAL);
+		await edit('every day until june');
+		expect((await findReminderById(_id))?.recurrence?.until).toBeInstanceOf(Date);
 		await edit('every day at 8am');
 		const daily = (await findReminderById(_id))!;
 		expect(formatClock(daily.reminderDate, 'Europe/Vienna')).toBe('08:00');
@@ -347,8 +363,8 @@ describe('recurring reminders', () => {
 
 	test('can be managed from the message that was sent', async () => {
 		const { _id } = await addReminder();
-		expect((await handle(discord.button(`manage-reminder:${ _id }`))).data.embeds[0].description).toContain('call mom');
-		expect((await handle(discord.button(`manage-reminder:${ _id }`, { userId: BOB }))).data.embeds ?? []).toEqual([]);
+		expect(getText((await handle(discord.button(`manage-reminder:${ _id }`))).data)).toContain('call mom');
+		expect(JSON.stringify((await handle(discord.button(`manage-reminder:${ _id }`, { userId: BOB }))).data)).not.toContain('call mom');
 	});
 });
 
@@ -357,15 +373,16 @@ describe('without the bot being a member', () => {
 		const userId = createId();
 		const interaction = discord.command('remindme', [reminderOption('call mom in 2 hours')], { userId, external });
 		await handleBotInteraction(interaction);
-		expect(discord.requests.map(request => request.path)).toEqual(['/users/@me/channels', expect.stringContaining('/messages'), expect.stringContaining('/callback')]);
-		const { data } = discord.requests.at(-1)!.body;
-		expect(data.flags).toBe(EPHEMERAL);
-		expect(customIds(data)).toEqual(['edit-reminder', 'cancel-reminder', 'list-page']);
+		// The last one asks for the timezone
+		expect(discord.requests.map(request => request.path)).toEqual(['/users/@me/channels', expect.stringContaining('/messages'), expect.stringContaining('/callback'), expect.stringContaining('/webhooks')]);
+		const { data } = discord.requests[2].body;
+		expect(data.flags).toBe(PRIVATE_LAYOUT);
+		expect(customIds(data)).toEqual(['edit-reminder', 'toggle-until-done', 'cancel-reminder', 'list-page']);
 		expect(await findReminderById(interaction.id)).toMatchObject({ guildId: null, isPrivate: true, sendInOriginalChannel: false });
 
 		// Only has to be checked once
 		await handleBotInteraction(discord.command('remindme', [reminderOption('call mom in 2 hours')], { userId, external }));
-		expect(discord.requests).toHaveLength(4);
+		expect(discord.requests).toHaveLength(5);
 	});
 
 	test('no reminder is created if the user can not be reached', async () => {
