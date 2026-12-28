@@ -17,7 +17,7 @@ export function renderHelp(client: Client) {
 		[
 			'### ⏰ Create',
 			`${ command('remindme') } – write your reminder alongside the date:`,
-			'> call mom tomorrow at 9am',
+			'> water plants tomorrow at 6pm',
 			'> standup every weekday at 9:30 until june',
 			'Or right-click a message → Apps → **Remind me about this**, or simply write me a DM.',
 		],

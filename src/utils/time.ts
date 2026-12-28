@@ -9,7 +9,10 @@ export type ParseResult = { reminder: ParsedReminder, error?: undefined } | { re
 
 const AMOUNT = '(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|half\\s+an)';
 // Belongs to the text of a recurring reminder (e.g. "meditate for 10 minutes every day")
-const DURATION_REGEX = new RegExp(`\\bfor\\s+${ AMOUNT }\\s*(?:sec(?:ond)?|min(?:ute)?|h(?:ou)?r)s?\\b`, 'gi');
+const DURATION_REGEX = new RegExp(`\\bfor\\s+(?:\\d+h\\d+(?:m(?:in)?)?|${ AMOUNT }\\s*(?:sec(?:ond)?|min(?:ute)?|h(?:ou)?r)s?)\\b`, 'gi');
+// e.g. "2h45", but not "at 14h30" because that's a time
+const SHORT_DURATION_REGEX = /(?<!\bat\s+)(?<![\w.,:])\d{1,3}h[0-5]?\d(?![\w:]|[.,]\d)/gi;
+const PREFIXED_SHORT_DURATION_REGEX = new RegExp(`(?<=\\b(?:in|within)\\s+)${ SHORT_DURATION_REGEX.source }`, 'gi');
 // When a recurring reminder should end (e.g. "every day for 2 weeks")
 const END_AFTER_REGEX = new RegExp(`\\bfor\\s+(?:the\\s+next\\s+)?(${ AMOUNT })\\s+(day|week|month|year)s?\\b`, 'i');
 const UNTIL_REGEX = /(?:\b(?:until|till?)|'till?)\s+(?:the\s+)?(end\s+of\s+(?:the\s+|this\s+)?)?/gi;
@@ -86,11 +89,29 @@ function parseWithOffset(input: string, now: Date, offset: number) {
 }
 
 /**
+ * Adds the missing unit to short durations ("2h45" -> "2h45m"), because chrono ignores them otherwise
+ * @returns the new text and a function to convert its positions back to the original text
+ */
+function expandDurations(input: string, regex: RegExp) {
+	const ends = [...input.matchAll(regex)].map(match => match.index + match[0].length);
+	return {
+		expanded: input.replace(regex, '$&m'),
+		toOriginal: (position: number) => position - ends.filter((end, i) => end + i < position).length,
+	};
+}
+
+/**
  * Finds the first date in a text. Times are interpreted in the provided timezone.
  */
 function findDate(input: string, timezone: string, now: Date) {
 	const offsetNow = getTimezoneOffset(timezone, now);
-	const result = parseWithOffset(input, now, offsetNow);
+	let { expanded, toOriginal } = expandDurations(input, PREFIXED_SHORT_DURATION_REGEX);
+	let result = parseWithOffset(expanded, now, offsetNow);
+	if (!result) {
+		// Without "in", it might belong to the text (e.g. "2h45 movie tomorrow at 9am"), so other dates are preferred
+		({ expanded, toOriginal } = expandDurations(input, SHORT_DURATION_REGEX));
+		if (expanded !== input) result = parseWithOffset(expanded, now, offsetNow);
+	}
 	if (!result) return undefined;
 
 	let date = result.date();
@@ -100,7 +121,7 @@ function findDate(input: string, timezone: string, now: Date) {
 	// Durations ("in 200 hours") don't depend on the timezone and must not be corrected.
 	const offsetThen = getTimezoneOffset(timezone, date);
 	if (offsetThen !== offsetNow) {
-		const shifted = parseWithOffset(input, now, offsetNow + 60)?.date();
+		const shifted = parseWithOffset(expanded, now, offsetNow + 60)?.date();
 		const isWallClockTime = shifted?.getTime() !== date.getTime();
 		if (isWallClockTime) {
 			const corrected = new Date(date.getTime() + (offsetNow - offsetThen) * 60_000);
@@ -122,10 +143,11 @@ function findDate(input: string, timezone: string, now: Date) {
 	}
 	// Durations always contain the offset that was passed to chrono
 	const offset = start.isCertain('timezoneOffset') ? start.get('timezoneOffset')! : offsetNow;
+	const index = toOriginal(result.index);
 	return {
 		date,
-		index: result.index,
-		text: result.text,
+		index,
+		text: input.slice(index, toOriginal(result.index + result.text.length)),
 		wall,
 		hasTime,
 		hasDay,

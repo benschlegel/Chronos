@@ -12,7 +12,7 @@
 
 | Command | What it does |
 | --- | --- |
-| `/remindme` | Creates a reminder, e.g. `call mom tomorrow at 9am`. Previews the date while you type and suggests times if there is none. |
+| `/remindme` | Creates a reminder, e.g. `water plants tomorrow at 6pm`. Previews the date while you type and suggests times if there is none. |
 | `/remindme` with *every* | Repeats a reminder, e.g. `standup every weekday at 9:30`, `pay rent on the 1st of every month` or `drink water every 2 hours`. |
 | `/remindme` with *until* or *for* | Ends a repeating reminder, e.g. `standup every weekday at 9:30 until june` or `take antibiotics every day for 2 weeks`. |
 | `/list-reminders` | Shows your reminders (only visible to you). Open one to edit, skip or cancel it. *Recently done* brings back reminders of the last 7 days. |

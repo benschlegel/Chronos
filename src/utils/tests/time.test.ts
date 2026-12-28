@@ -31,6 +31,24 @@ describe('parseReminder', () => {
 		expect(parse(input)).toEqual([content, date]);
 	});
 
+	test.each([
+		['stretch in 2h45', 'stretch', '2026-12-25T14:45:00.000Z'],
+		['2h45 stretch', 'stretch', '2026-12-25T14:45:00.000Z'],
+		['in 2H05 check the oven', 'check the oven', '2026-12-25T14:05:00.000Z'],
+		['stretch in 2h45m', 'stretch', '2026-12-25T14:45:00.000Z'],
+		['in 1h30 watch the 2h45 movie', 'watch the 2h45 movie', '2026-12-25T13:30:00.000Z'],
+		['2h45 movie tomorrow at 9am', '2h45 movie', '2026-12-26T08:00:00.000Z'],
+		['in 1h30 prepare for tomorrow', 'prepare for tomorrow', '2026-12-25T13:30:00.000Z'],
+		['meditate for 1h30 every day at 9am', 'meditate for 1h30', '2026-12-26T08:00:00.000Z'],
+	])('short duration: %s', (input, content, date) => {
+		expect(parse(input)).toEqual([content, date]);
+	});
+
+	test('short durations are not confused with times', () => {
+		expect(parseReminder('x at 14h30', VIENNA, NOW).error).toBe('no-date');
+		expect(parseReminder('x every 2h45', VIENNA, NOW).error).toBe('unclear-repeat');
+	});
+
 	test('uses the timezone of the user', () => {
 		expect(parse('x tomorrow at 9am', 'Asia/Tokyo')?.[1]).toBe('2026-12-26T00:00:00.000Z');
 		expect(parse('x tomorrow at 9am', 'America/New_York')?.[1]).toBe('2026-12-26T14:00:00.000Z');

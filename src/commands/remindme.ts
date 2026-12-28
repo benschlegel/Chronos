@@ -62,7 +62,7 @@ const command: SlashCommand = {
 		.addStringOption(option =>
 			option
 				.setName(optionTitle)
-				.setDescription('What and when (e.g. "call mom tomorrow at 9am" or "standup every weekday at 9:30")')
+				.setDescription('What and when (e.g. "water plants tomorrow at 6pm" or "standup every weekday at 9:30")')
 				.setMaxLength(MAX_REMINDER_LENGTH)
 				.setAutocomplete(true)
 				.setRequired(true))

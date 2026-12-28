@@ -22,7 +22,7 @@ export function getParseErrorText(error: ParseError) {
 	if (error === 'unclear-end') return '🏁 I don\'t understand when this should end. Try something like `until 5 june`, `until friday` or `for 2 weeks`.';
 	if (error === 'ends-early') return '🏁 That would end before it repeats even once. Choose a later end, or leave it out.';
 	if (error === 'unclear-repeat') return '🤔 I don\'t understand how often to repeat this. Try something like `every day at 8am`, `every monday and thursday`, `every 2 weeks` or `on the 1st of every month`.';
-	const examples = 'Try something like:\n- `call mom tomorrow at 9am`\n- `stretch in 45 minutes`\n- `standup every weekday at 9:30`';
+	const examples = 'Try something like:\n- `water plants tomorrow at 6pm`\n- `stretch in 45 minutes`\n- `standup every weekday at 9:30`';
 	return error === 'past'
 		? `⏪ That's in the past, and I can't time travel (yet). ${examples}`
 		: `🤔 I couldn't find out when to remind you. ${examples}`;
