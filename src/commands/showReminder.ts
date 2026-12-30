@@ -6,7 +6,6 @@ import { SlashCommand } from '../types';
 import { getAllUserReminders } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
 import { truncate } from '../utils/functions';
-import { logInfo } from '../utils/logHelpers';
 import { resolveTimezone } from '../utils/reminders';
 import { formatInTimezone } from '../utils/time';
 import { userCommandContexts, userCommandInstalls } from './contexts';
@@ -47,7 +46,6 @@ const command: SlashCommand = {
 		const userId = interaction.user.id;
 		promNumRequests.inc({ showReminders: 1 });
 		updateUserbase(userId);
-		logInfo(`command="/show-reminder" userId="${ userId }"`);
 
 		const input = interaction.options.getString(optionReminder, true).trim();
 		const [{ timezone, is12Hour }, reminders] = await Promise.all([resolveTimezone(userId), getAllUserReminders(userId)]);

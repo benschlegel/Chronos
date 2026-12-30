@@ -4,7 +4,6 @@ import { asPrivate, createContainer, LayoutMessage, layoutMessage, textBlock, up
 import { SlashCommand } from '../types';
 import { getUserSettings, moveReminders, updateUserSettings } from '../utils/databaseAcces';
 import { truncate } from '../utils/functions';
-import { logInfo } from '../utils/logHelpers';
 import { findMovableReminders } from '../utils/moveReminders';
 import { resolveTimezone } from '../utils/reminders';
 import { getNextSummaryDate } from '../utils/summary';
@@ -39,7 +38,6 @@ const command: SlashCommand = {
 
 	async execute(interaction: ChatInputCommandInteraction) {
 		const userId = interaction.user.id;
-		logInfo(`command="/timezone" userId="${ userId }"`);
 		const reply = (content: string) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
 		const input = interaction.options.getString(optionTimezone);

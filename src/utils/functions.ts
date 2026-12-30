@@ -98,10 +98,11 @@ export function msToMHDMY(ms: number) {
 
 }
 
+// used for logs, so ids of users, servers and channels are left out
 export function stringify(input: unknown) {
 	// errors have no enumerable properties
 	const value = input instanceof Error ? `${input.name}: ${input.message}` : input;
-	return (JSON.stringify(value) ?? String(value)).replaceAll('"', '\'');
+	return (JSON.stringify(value) ?? String(value)).replaceAll('"', '\'').replace(/\b\d{17,20}\b/g, '<id>');
 }
 
 export function truncate(text: string, maxLength: number) {

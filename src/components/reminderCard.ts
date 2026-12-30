@@ -14,6 +14,8 @@ export function getCardView(interaction: BaseInteraction): CardView {
 	if (interaction.isMessageComponent() || (interaction.isModalSubmit() && interaction.isFromMessage())) {
 		const flags = new MessageFlagsBitField(interaction.message.flags ?? 0);
 		if (flags.has(MessageFlags.Ephemeral)) return 'private';
+		// opened by writing e.g. "list" in DMs, keeps the way back to the list
+		if (!interaction.inGuild() && /"custom_id":"list-/.test(JSON.stringify(interaction.message.components))) return 'private';
 	}
 	return interaction.inGuild() ? 'public' : 'dm';
 }

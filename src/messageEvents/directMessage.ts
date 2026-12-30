@@ -1,27 +1,35 @@
 import { Message } from 'discord.js';
-import { renderHelp } from '../components/help';
 import { renderReminderCard } from '../components/reminderCard';
 import { welcomeUser } from '../components/welcome';
-import { promNumRequests } from '../monitoring/prometheus';
+import { promNumRequests, trackActiveUser, trackCommand } from '../monitoring/prometheus';
 import { getUserSettings } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
-import { logInfo } from '../utils/logHelpers';
 import { hasTooManyReminders, renderParseError, resolveTimezone, saveAndConfirm, tooManyText } from '../utils/reminders';
 import { parseReminder } from '../utils/time';
+import { findShortcut } from './shortcuts';
+
+const shortcutHint = '\n-# To see what you already have, send `list` or `upcoming`. Send `help` for everything else.';
 
 export async function handleDM(message: Message) {
 	const userId = message.author.id;
-	if (/^\/?help[!?.]*$/i.test(message.content.trim())) {
-		await message.reply(renderHelp(message.client));
+	trackActiveUser(userId);
+	const shortcut = findShortcut(message.content);
+	if (shortcut) {
+		trackCommand(shortcut.command, 'dm');
+		await message.reply(await shortcut.render(userId, message.client));
 		return;
 	}
 	promNumRequests.inc({ remindme: 1 });
-	logInfo(`command="direct message" userId="${ userId }"`);
+	trackCommand('/remindme', 'dm');
 
+	// commands are sent as text if they weren't picked from the menu
+	const text = message.content.replace(/^\s*\/remindme\b\s*(?:reminder:\s*)?/i, '');
 	const { timezone, timezoneHint } = await resolveTimezone(userId);
-	const { reminder: parsed, error } = parseReminder(message.content, timezone);
+	const { reminder: parsed, error } = parseReminder(text, timezone);
 	if (error !== undefined) {
-		await message.reply({ ...renderParseError(error), allowedMentions: { parse: [] } });
+		const reply = renderParseError(error);
+		if (error === 'no-date') reply.content += shortcutHint;
+		await message.reply({ ...reply, allowedMentions: { parse: [] } });
 		return;
 	}
 	if (await hasTooManyReminders(userId)) {

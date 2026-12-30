@@ -38,7 +38,7 @@ export async function moderateReminder(interaction: ButtonInteraction, reminderI
 		await interaction.reply({ content: notAllowedText, flags: MessageFlags.Ephemeral });
 		return;
 	}
-	logInfo(`msg="reminder canceled by moderator" id="${ reminderId }" guildId="${ interaction.guildId }"`);
+	logInfo(`msg="reminder canceled by moderator" id="${ reminderId }"`);
 	await updateLayout(interaction, noticeMessage('✅ Canceled, nobody will be reminded of this anymore.'));
 
 	const [ownerId] = canceled.receiverIds;

@@ -11,7 +11,6 @@ import { CreateReminder, GuildSettings } from '../utils/DBTypes';
 import { EARLY_OPTIONS, getEarlyFields } from '../utils/early';
 import { canPostIn, canPostInChannel, truncate } from '../utils/functions';
 import { canReachViaDM, canUserPostIn, getTargetChannel, isExternal, unreachableText } from '../utils/location';
-import { logInfo } from '../utils/logHelpers';
 import { formatRecurrence } from '../utils/recurrence';
 import { hasTooManyReminders, renderParseError, resolveTimezone, saveAndConfirm, tooManyText, withInput } from '../utils/reminders';
 import { formatInTimezone, parseReminder } from '../utils/time';
@@ -134,7 +133,6 @@ const command: SlashCommand = {
 	async execute(interaction: ChatInputCommandInteraction) {
 		const userId = interaction.user.id;
 		promNumRequests.inc({ remindme: 1 });
-		logInfo(`command="/remindme" userId="${ userId }"`);
 
 		const mention = interaction.options.get(optionMention);
 		const text = readInput(userId, interaction.options.getString(optionTitle, true));

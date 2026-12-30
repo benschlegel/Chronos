@@ -9,6 +9,12 @@ services:
       # Uses the (initially empty) database below. Remove this line to use the MONGO_URI of your .env, e.g. to keep existing reminders
       - MONGO_URI=mongodb://mongo:27017
       - TZ=Europe/Vienna
+    # Old logs are deleted, by default they're kept forever
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"
     depends_on:
       - mongo
 

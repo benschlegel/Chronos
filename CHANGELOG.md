@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.3.1
+
+### New features
+
+- Shortcuts in direct messages, for phones where commands are harder to type: `list`, `upcoming`, `recent`, `settings`, `privacy`, `feedback` and `help`. Variations like `show my reminders` or `what's coming up?` work as well
+
+### Improvements
+
+- If a direct message isn't understood, the answer mentions the shortcuts
+- `/help` links to the support server and Ko-fi
+- Commands sent as text, e.g. `/remindme call mom at 6pm` or `/list-reminders`, work in direct messages
+- Logs don't contain IDs of users, servers and channels anymore. Usage is only counted in total, using the new metrics `chronos_commands_total` and `chronos_active_users`
+
+### Fixes
+
+- Warnings about rate limits don't log the full address of the request anymore, which could contain IDs and temporary tokens
+
+### Migration
+
+- Logs written by older versions still contain user IDs and should be deleted. With docker, this happens once the container is recreated
+- `docker-compose.example.yml` limits the size of logs, copy `logging` to your own `docker-compose.yml`
+
 ## 2.3.0
 
 Version 2.3 adds more customizability, like having all settings in one place, reminders can be sent earlier and to any channel and more dates are understood.

@@ -59,7 +59,6 @@ const command: SlashCommand = {
 				.setRequired(true)),
 
 	async execute(interaction: ChatInputCommandInteraction) {
-		logInfo(`command="/feedback" userId="${ interaction.user.id }"`);
 		await saveFeedback(interaction, interaction.options.getString(optionMessage, true).trim());
 	},
 };

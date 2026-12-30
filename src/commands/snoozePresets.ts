@@ -4,7 +4,6 @@ import { updateLayout } from '../components/layout';
 import { renderSettings } from '../components/settings';
 import { SlashCommand } from '../types';
 import { updateUserSettings } from '../utils/databaseAcces';
-import { logInfo } from '../utils/logHelpers';
 import { resolveTimezone } from '../utils/reminders';
 import { DEFAULT_SNOOZE_PRESETS, getSnoozePresets } from '../utils/snooze';
 import { parseDate } from '../utils/time';
@@ -19,7 +18,6 @@ const command: SlashCommand = {
 
 	async execute(interaction: ChatInputCommandInteraction) {
 		const userId = interaction.user.id;
-		logInfo(`command="/snooze-presets" userId="${ userId }"`);
 		const presets = await getSnoozePresets([userId]);
 		await interaction.showModal(snoozePresetsModal(presets.map(({ label }) => label)));
 	},

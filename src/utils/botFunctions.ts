@@ -27,8 +27,9 @@ export function handleBotEvents(client: Client<boolean>) {
 		logError(`type=shardDisconnect msg="${ stringify(message) }"`);
 	});
 
-	client.rest.on('rateLimited', (message) => {
-		logWarn(`msg="rate limited!" data="${ stringify(message) }"`);
+	// the url and majorParameter can contain ids and tokens
+	client.rest.on('rateLimited', ({ method, route, scope, global, limit, timeToReset }) => {
+		logWarn(`msg="rate limited!" data="${ stringify({ method, route, scope, global, limit, timeToReset }) }"`);
 	});
 }
 

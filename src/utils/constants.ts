@@ -7,6 +7,9 @@ export const DEFAULT_REMINDER_CONTENT = 'Reminder';
 export const MAX_RECEIVERS = 50;
 export const MAX_ACTIVE_REMINDERS = 200;
 
+export const SUPPORT_SERVER_URL = 'https://discord.gg/K5dzpmQeYC';
+export const KOFI_URL = 'https://ko-fi.com/bschlegel';
+
 const WIKI_URL = 'https://chronos.bschlegel.com';
 export const wikiLinks = {
 	home: `${ WIKI_URL }/docs/`,

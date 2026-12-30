@@ -21,6 +21,7 @@ import { showServerPage } from '../commands/serverReminders';
 import { editSetting, openSettings, submitSummary, submitTimezone, toggleSetting } from '../commands/settings';
 import { submitSnoozePresets } from '../commands/snoozePresets';
 import { moveExistingReminders, selectTimezone } from '../commands/timezone';
+import { trackActiveUser, trackCommand } from '../monitoring/prometheus';
 import { ButtonCustomID, LegacyButtonCustomID, ModalCustomID, SelectCustomID } from '../types';
 import { stringify } from '../utils/functions';
 import { logError } from '../utils/logHelpers';
@@ -88,6 +89,7 @@ function getLegacyReminderId(interaction: ButtonInteraction) {
 
 export async function handleBotInteraction(interaction: Interaction) {
 	try {
+		if (!interaction.isAutocomplete()) trackActiveUser(interaction.user.id);
 		if (interaction.isButton()) {
 			const [name, id, ...args] = interaction.customId.split(':');
 			const handler = buttonHandlers[name as ButtonCustomID];
@@ -102,8 +104,11 @@ export async function handleBotInteraction(interaction: Interaction) {
 		} else if (interaction.isAutocomplete()) {
 			await slashCommands.get(interaction.commandName)?.autocomplete?.(interaction);
 		} else if (interaction.isMessageContextMenuCommand()) {
+			trackCommand(interaction.commandName);
 			await messageCommands.get(interaction.commandName)?.execute(interaction);
 		} else if (interaction.isChatInputCommand()) {
+			const subcommand = interaction.options.getSubcommand(false);
+			trackCommand(`/${ interaction.commandName }${ subcommand ? ` ${ subcommand }` : '' }`);
 			await slashCommands.get(interaction.commandName)?.execute(interaction);
 		}
 	} catch (error) {

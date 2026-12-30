@@ -10,7 +10,7 @@ import { keepFeedbackLimit } from './feedback';
 
 const plural = (amount: number, name: string) => `${ amount } ${ name }${ amount === 1 ? '' : 's' }`;
 
-async function renderPrivacy(userId: string) {
+export async function renderPrivacy(userId: string) {
 	const { reminders, joined, feedback, settings } = await getUserData(userId);
 	const stored = [
 		reminders > 0 && `⏰ ${ plural(reminders, 'reminder') }, including those that were done in the last 7 days`,
@@ -38,7 +38,6 @@ const command: SlashCommand = {
 
 	async execute(interaction: ChatInputCommandInteraction) {
 		const userId = interaction.user.id;
-		logInfo(`command="/privacy" userId="${ userId }"`);
 		await interaction.reply(asPrivate(await renderPrivacy(userId)));
 	},
 };

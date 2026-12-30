@@ -66,5 +66,5 @@ export async function saveAndConfirm(reminder: CreateReminder, confirm: () => Pr
 		throw err;
 	}
 	updateUserbase(reminder.receiverIds[0]);
-	logDebug(`msg="created new reminder" date="${ reminder.reminderDate.toISOString() }"`);
+	logDebug('msg="created new reminder"');
 }

@@ -2,7 +2,6 @@ import { ButtonInteraction, ChatInputCommandInteraction, MessageFlags, SlashComm
 import { SlashCommand } from '../types';
 import { disableSummary, updateUserSettings } from '../utils/databaseAcces';
 import { canReachViaDM, unreachableText } from '../utils/location';
-import { logInfo } from '../utils/logHelpers';
 import { TimeOfDay } from '../utils/recurrence';
 import { resolveTimezone } from '../utils/reminders';
 import { getNextSummaryDate, renderSummary } from '../utils/summary';
@@ -36,7 +35,6 @@ const command: SlashCommand = {
 	async execute(interaction: ChatInputCommandInteraction) {
 		const userId = interaction.user.id;
 		const subcommand = interaction.options.getSubcommand();
-		logInfo(`command="/daily-summary ${ subcommand }" userId="${ userId }"`);
 
 		if (subcommand === 'show') {
 			const { message } = await renderSummary(userId, false);

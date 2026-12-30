@@ -8,7 +8,6 @@ import { MessageCommand } from '../types';
 import { getUserSettings } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
 import { canReachViaDM, getTargetChannel, isExternal, unreachableText } from '../utils/location';
-import { logInfo } from '../utils/logHelpers';
 import { hasTooManyReminders, renderParseError, resolveTimezone, saveAndConfirm, tooManyText } from '../utils/reminders';
 import { parseReminder } from '../utils/time';
 import { userCommandContexts, userCommandInstalls } from './contexts';
@@ -33,7 +32,6 @@ export default command;
 export async function submitRemindMessage(interaction: ModalSubmitInteraction, [channelId, messageId]: string[]) {
 	const userId = interaction.user.id;
 	promNumRequests.inc({ remindme: 1 });
-	logInfo(`command="Remind me about this" userId="${ userId }"`);
 
 	const { timezone, timezoneHint } = await resolveTimezone(userId);
 	const { reminder: parsed, error } = parseReminder(interaction.fields.getTextInputValue(whenInputId), timezone);

@@ -4,7 +4,6 @@ import { SlashCommand } from '../types';
 import { getGuildSettings, updateGuildSettings } from '../utils/databaseAcces';
 import { GuildSettings, RoleMentionPolicy } from '../utils/DBTypes';
 import { canPostIn } from '../utils/functions';
-import { logInfo } from '../utils/logHelpers';
 
 const optionChannel = 'channel';
 const optionPolicy = 'allowed';
@@ -61,7 +60,6 @@ const command: SlashCommand = {
 
 		const { guildId } = interaction;
 		const subcommand = interaction.options.getSubcommand();
-		logInfo(`command="/server-settings ${ subcommand }" guildId="${ guildId }"`);
 
 		if (subcommand === 'channel') {
 			const channel = interaction.options.getChannel(optionChannel);

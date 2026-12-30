@@ -12,6 +12,21 @@ export const promNumRequests = new client.Counter({
 	labelNames: ['remindme', 'listReminders', 'showReminders'] as const,
 });
 
+export const promNumCommands = new client.Counter({
+	name: prefix + 'commands_total',
+	help: 'How often each command was used, without knowing by whom',
+	labelNames: ['command', 'source'] as const,
+});
+
+export const activeUsersGauge = new client.Gauge({
+	name: prefix + 'active_users',
+	help: 'Number of users since midnight (UTC) or the last restart',
+	collect() {
+		startNewDay();
+		this.set(activeUsers.size);
+	},
+});
+
 export const heartbeatGauge = new client.Gauge({
 	name: prefix + 'heartbeat',
 	help: 'Discord heartbeat (manual)',
@@ -72,6 +87,29 @@ export function updateUserbase(id: string) {
 
 export function forgetUser(id: string) {
 	knownUsers.delete(id);
+	activeUsers.delete(id);
+}
+
+// only in memory, so it's never saved or logged who was active
+const activeUsers = new Set<string>();
+let currentDay = '';
+
+function startNewDay() {
+	const day = new Date().toISOString().slice(0, 10);
+	if (day === currentDay) return;
+	currentDay = day;
+	activeUsers.clear();
+}
+
+export function trackActiveUser(id: string) {
+	startNewDay();
+	activeUsers.add(id);
+}
+
+// what is used, but not by whom
+export function trackCommand(command: string, source: 'command' | 'dm' = 'command') {
+	promNumCommands.inc({ command, source });
+	logInfo(`command="${ command }" source="${ source }"`);
 }
 
 export function startMetricsServer(port: number) {

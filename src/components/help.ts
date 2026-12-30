@@ -1,7 +1,7 @@
 import { Client, SeparatorBuilder } from 'discord.js';
 import { buttonRow, feedbackButton, openListButton, wikiButton } from './buttons';
 import { createContainer, layoutMessage, textBlock } from './layout';
-import { wikiLinks } from '../utils/constants';
+import { KOFI_URL, SUPPORT_SERVER_URL, wikiLinks } from '../utils/constants';
 
 export function mentionCommand(client: Client, name: string) {
 	const command = client.application?.commands.cache.find(({ name: commandName }) => commandName === name.split(' ')[0]);
@@ -30,6 +30,7 @@ export function renderHelp(client: Client) {
 			'Press **More** on a reminder to also be reminded earlier, e.g. 1 hour before.',
 			`${ command('show-reminder') } – search for a single reminder`,
 			`${ command('daily-summary enable') } – what's coming up, every day via DM`,
+			'On your phone? Send me `list`, `upcoming` or `settings` as a DM, no command needed.',
 		],
 		[
 			'### ⚙️ Customize',
@@ -45,5 +46,6 @@ export function renderHelp(client: Client) {
 	for (const lines of sections) {
 		container.addSeparatorComponents(new SeparatorBuilder()).addTextDisplayComponents(textBlock(lines.join('\n')));
 	}
+	container.addTextDisplayComponents(textBlock(`-# Need help? Join the [support server](${ SUPPORT_SERVER_URL }) · Enjoying Chronos? Support it on [Ko-fi](${ KOFI_URL })`));
 	return layoutMessage(container, [buttonRow(wikiButton('home', 'Open the wiki'), openListButton(), feedbackButton())]);
 }

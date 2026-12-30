@@ -58,6 +58,10 @@ describe('text helpers', () => {
 		expect(stringify(undefined)).toBe('undefined');
 	});
 
+	test('stringify leaves out ids', () => {
+		expect(stringify(new Error('dup key: { _id: "200000000000000001" } after 1000ms'))).toBe('\'Error: dup key: { _id: \\\'<id>\\\' } after 1000ms\'');
+	});
+
 	test('truncate respects the limit and does not split emojis', () => {
 		expect(truncate('short', 5)).toBe('short');
 		expect(truncate('too long', 5)).toBe('too…');

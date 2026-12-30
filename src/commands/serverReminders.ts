@@ -3,7 +3,6 @@ import { asPrivate, updateLayout } from '../components/layout';
 import { renderServerReminders } from '../components/serverReminders';
 import { SlashCommand } from '../types';
 import { getModeratedChannels } from '../utils/location';
-import { logInfo } from '../utils/logHelpers';
 
 const render = (interaction: BaseInteraction, page: number) => renderServerReminders(getModeratedChannels(interaction), page);
 
@@ -20,7 +19,6 @@ const command: SlashCommand = {
 			await interaction.reply({ content: '❌ This only works in servers I\'m a member of.', flags: MessageFlags.Ephemeral });
 			return;
 		}
-		logInfo(`command="/server-reminders" guildId="${ interaction.guildId }"`);
 		await interaction.reply(asPrivate(await render(interaction, 1)));
 	},
 };

@@ -7,7 +7,6 @@ import { EditableSetting, renderSettings, SettingToggle, timezoneSelect } from '
 import { SlashCommand } from '../types';
 import { disableSummary, getUserSettings, updateUserSettings } from '../utils/databaseAcces';
 import { canReachViaDM, unreachableText } from '../utils/location';
-import { logInfo } from '../utils/logHelpers';
 import { resolveTimezone } from '../utils/reminders';
 import { getSnoozePresets } from '../utils/snooze';
 import { formatClock, parseTimeOfDay } from '../utils/time';
@@ -25,7 +24,6 @@ const command: SlashCommand = {
 
 	async execute(interaction: ChatInputCommandInteraction) {
 		const userId = interaction.user.id;
-		logInfo(`command="/settings" userId="${ userId }"`);
 		await interaction.reply(asPrivate(await renderSettings(userId)));
 	},
 };
@@ -34,7 +32,7 @@ export default command;
 
 export async function openSettings(interaction: ButtonInteraction) {
 	const settings = await renderSettings(interaction.user.id);
-	if (getCardView(interaction) === 'private') {
+	if (getCardView(interaction) !== 'public') {
 		await updateLayout(interaction, settings);
 	} else {
 		await interaction.reply(asPrivate(settings));

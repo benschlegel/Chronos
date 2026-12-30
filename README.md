@@ -45,6 +45,7 @@
 - 👥 Join the reminders of others, mention a whole role, or keep it private
 - 🌍 Set your own timezone
 - 📱 Works in servers, direct messages and every other chat (if added to your account)
+- ⚡ Shortcuts in direct messages, just send `list`, `upcoming` or `settings`
 - 🕵 No privileged intents, Chronos can't read the messages in your server
 
 ## Commands

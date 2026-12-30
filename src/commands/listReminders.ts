@@ -4,7 +4,6 @@ import { renderReminderList } from '../components/reminderList';
 import { promNumRequests, updateUserbase } from '../monitoring/prometheus';
 import { SlashCommand } from '../types';
 import { ListFilter } from '../utils/DBTypes';
-import { logInfo } from '../utils/logHelpers';
 import { userCommandContexts, userCommandInstalls } from './contexts';
 
 const optionShow = 'show';
@@ -29,7 +28,6 @@ const command: SlashCommand = {
 		const userId = interaction.user.id;
 		promNumRequests.inc({ listReminders: 1 });
 		updateUserbase(userId);
-		logInfo(`command="/list-reminders" userId="${ userId }"`);
 
 		await interaction.reply(asPrivate(await renderReminderList(userId, 1, (interaction.options.getString(optionShow) ?? undefined) as ListFilter | undefined)));
 	},
