@@ -1,8 +1,48 @@
 # Changelog
 
+## 2.3.0
+
+Version 2.3 adds more customizability, like having all settings in one place, reminders can be sent earlier and to any channel and more dates are understood.
+
+### New features
+
+- `/settings` with everything in one place: timezone, snooze buttons, daily summary, and new defaults for private reminders and *Remind until done*
+- Additional reminder before it's due, e.g. 1 hour before. Available via the `remind-early` option of `/remindme` or behind *More*
+- `channel` option for `/remindme`, to send a reminder in a different channel
+- `/server-reminders` for moderators, to see and cancel reminders in the channels they moderate
+- Several times per day, e.g. `take meds every day at 9am and 9pm`
+- Days of the month, e.g. `pay rent on the first monday of every month` or `on the last day of every month`
+- Timestamps of Discord like `<t:1798800000:F>` can be used as a date
+- 12-hour clock for suggestions and when editing. On by default for timezones in the US and the Philippines
+- Short message after the bot was added to a server
+
+### Improvements
+
+- Timezones can be found by city, country or abbreviation, e.g. `austin`, `germany` or `EST`
+- Preview while typing for long reminders
+- *Remind me as well* mentions if the reminder is sent in the channel instead of via DM from now on
+- *Remind me about this* uses the file name for messages that only contain a file
+
+### Fixes
+
+- `every day at 9am and 9pm` ignored the second time and added it to the text
+- `on the third of every month` works, the same as `on the 3rd`. Before, the day was ignored
+- `between 9am and 5pm` and several times without repeating, e.g. `tomorrow at 9am and 9pm`, lead to an explanation. Before, only the first time was used
+
+### Migration
+
+- No manual steps required, existing reminders and buttons still work
+- `/timezone EST` follows daylight saving time now, the same as New York
+- A channel chosen with the `channel` option is used even if there's a default channel in `/server-settings`. The person still needs permission to write there
+
+### Known limitations
+
+- Early reminders are skipped if the bot was offline for more than 5 minutes at that time
+- Several times per day and days like *first monday* can't be combined with a different timezone, e.g. `9am and 9pm EST`
+
 ## 2.2.0
 
-Version 2.2 is about clarity: reminders are easier to read, messages only show the buttons you need most of the time, and dates are understood in more cases.
+Version 2.2 improves clarity. Reminders are easier to read, messages only show the buttons you need most of the time and dates are understood in more cases.
 
 ### New features
 

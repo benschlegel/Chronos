@@ -38,13 +38,13 @@
 
 ## Features
 
-- 💬 Write it like you'd say it, e.g. `water plants tomorrow at 6pm`, with a preview while typing
+- 💬 Write it like you'd say it out loud, e.g. `water plants tomorrow at 6pm`, with an autocomplete preview while typing
 - 🔁 Repeating reminders, e.g. `standup every weekday at 9:30 until june`
 - 💤 Snooze with one click, using your own presets
-- 🔔 *Remind until done* for important things
+- 🔔 *Remind until done* for important things, or an additional reminder before it's due
 - 👥 Join the reminders of others, mention a whole role, or keep it private
-- 🌍 Your timezone, even if the clocks change
-- 📱 Works in servers, direct messages and (if added to your account) every other chat
+- 🌍 Set your own timezone
+- 📱 Works in servers, direct messages and every other chat (if added to your account)
 - 🕵 No privileged intents, Chronos can't read the messages in your server
 
 ## Commands
@@ -56,11 +56,13 @@
 | [`/list-reminders`](https://chronos.bschlegel.com/docs/commands/list-reminders/) | Shows your reminders, to edit, skip, cancel or restore them |
 | [`/show-reminder`](https://chronos.bschlegel.com/docs/commands/show-reminder/) | Searches for a single reminder |
 | [`/daily-summary`](https://chronos.bschlegel.com/docs/commands/daily-summary/) | Shows what's coming up, once or every day |
+| `/settings` | All of your settings in one place, including defaults for new reminders |
 | [`/timezone`](https://chronos.bschlegel.com/docs/commands/timezone/) | Sets your timezone, so 9am is *your* 9am |
 | [`/snooze-presets`](https://chronos.bschlegel.com/docs/commands/snooze-presets/) | Sets your own snooze buttons |
 | [`/server-settings`](https://chronos.bschlegel.com/docs/commands/server-settings/) | For admins: a channel for reminders, and who can mention roles |
+| `/server-reminders` | For moderators: shows and cancels reminders in their channels |
 | [`/feedback`](https://chronos.bschlegel.com/docs/commands/feedback/) | Shares an idea or a problem with whoever hosts the bot |
-| [`/privacy`](https://chronos.bschlegel.com/docs/commands/privacy/) | Shows what's stored about you, and deletes it if you want to |
+| [`/privacy`](https://chronos.bschlegel.com/docs/commands/privacy/) | Shows what's stored about you and deletes it on request |
 | [`/help`](https://chronos.bschlegel.com/docs/commands/help/) | A quick overview |
 
 Everything else is in the [wiki](https://chronos.bschlegel.com/docs/), like [all dates that are understood](https://chronos.bschlegel.com/docs/dates-and-times/).
@@ -91,7 +93,6 @@ Copy `.env.example` to `.env.development` (used by `bun start`) and/or `.env` (u
 | MONGO_URI        | Valid URI hosting a mongodb instance                                                  |
 | DEV              | (Optional) set "true" in `.env.development` to use a separate dev db, never in `.env` |
 | DEFAULT_TIMEZONE | (Optional) timezone for users that haven't used `/timezone`, defaults to the host's   |
-| METRICS_PORT     | (Optional) serves metrics for Prometheus at `/metrics`. There's no login, so don't make this port public |
 
 ### 3. Start
 
@@ -133,29 +134,6 @@ bun run lint
 The tests in `tests/` run the real discord.js and only replace its HTTP requests, so no token is required. All three also run on GitHub for every push to `main` and every pull request.
 
 The website and wiki are in a separate repository, [chronos-pages](https://github.com/benschlegel/chronos-pages).
-
-## Common issues
-
-### Permission denied
-
-This only affects you if you set `METRICS_PORT` to a port below 1024. If you get an `EACCES: permission denied 0.0.0.0:80` error like shown below, you're experiencing a Unix issue where non-privileged users can't listen to reserved ports. The bot keeps running, but without metrics.
-
-![Image showing error](images/docs/permission-denied.png)
-
-To fix this, use a higher port, run as sudo (not recommended)
-
-```shell
-sudo bun start
-```
-
-Or use `libcap2-bin`:
-
-```shell
-sudo apt-get install libcap2-bin
-sudo setcap cap_net_bind_service=+ep `readlink -f \`which bun\``
-```
-
-Afterwards, running `bun start` should work. More infos on this issue can be found [here](https://stackoverflow.com/questions/60372618/nodejs-listen-eacces-permission-denied-0-0-0-080).
 
 ## License
 
