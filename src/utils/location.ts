@@ -1,4 +1,4 @@
-import { BaseInteraction, Client, InteractionContextType, PermissionFlagsBits } from 'discord.js';
+import { BaseInteraction, ChannelType, Client, GuildBasedChannel, InteractionContextType, PermissionFlagsBits } from 'discord.js';
 import { getGuildSettings, getUserSettings, updateUserSettings } from './databaseAcces';
 import { CreateReminder } from './DBTypes';
 import { canPostIn, getPostPermissions, stringify } from './functions';
@@ -10,12 +10,12 @@ export function isExternal(interaction: BaseInteraction) {
 	return interaction.channelId !== null && interaction.context === InteractionContextType.PrivateChannel;
 }
 
-export async function getTargetChannel(interaction: BaseInteraction, channelId: string) {
+export async function getTargetChannel(interaction: BaseInteraction, channelId: string, chosenId?: string) {
 	const settings = interaction.inCachedGuild() ? await getGuildSettings(interaction.guildId) : undefined;
-	const channel = settings?.reminderChannelId ? interaction.guild?.channels.cache.get(settings.reminderChannelId) : undefined;
+	const channel = !chosenId && settings?.reminderChannelId ? interaction.guild?.channels.cache.get(settings.reminderChannelId) : undefined;
 	const defaultChannelId = channel && canPostIn(channel) ? channel.id : undefined;
 
-	const target: { channelId: string, originChannelId?: string } = { channelId: defaultChannelId ?? channelId };
+	const target: { channelId: string, originChannelId?: string } = { channelId: chosenId ?? defaultChannelId ?? channelId };
 	if (target.channelId !== channelId) target.originChannelId = channelId;
 	return { settings, isDefaultChannel: defaultChannelId !== undefined, target };
 }
@@ -39,13 +39,26 @@ export async function canUserPostIn(interaction: BaseInteraction, channelId: str
 	}
 }
 
+const MODERATOR_PERMISSIONS = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageMessages];
+
+function canModerateChannel(interaction: BaseInteraction<'cached'>, channel: GuildBasedChannel) {
+	// permissions of threads are those of the parent channel, even if the thread isn't visible
+	const isHidden = channel.type === ChannelType.PrivateThread && channel.id !== interaction.channelId;
+	const required = isHidden ? [...MODERATOR_PERMISSIONS, PermissionFlagsBits.ManageThreads] : MODERATOR_PERMISSIONS;
+	return Boolean(channel.permissionsFor(interaction.member)?.has(required));
+}
+
+export function getModeratedChannels(interaction: BaseInteraction) {
+	if (!interaction.inCachedGuild()) return [];
+	return interaction.guild.channels.cache.filter(channel => canModerateChannel(interaction, channel)).map(({ id }) => id);
+}
+
 export function canModerate(interaction: BaseInteraction, { channelId, sendInOriginalChannel, isComplete, nag }: CreateReminder) {
 	const isActive = !isComplete || nag !== undefined;
 	if (!sendInOriginalChannel || !isActive || !interaction.inCachedGuild()) return false;
-	const permissions = channelId === interaction.channelId
-		? interaction.memberPermissions
-		: interaction.guild.channels.cache.get(channelId)?.permissionsFor(interaction.member);
-	return Boolean(permissions?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageMessages]));
+	if (channelId === interaction.channelId) return interaction.memberPermissions.has(MODERATOR_PERMISSIONS);
+	const channel = interaction.guild.channels.cache.get(channelId);
+	return channel !== undefined && canModerateChannel(interaction, channel);
 }
 
 export async function canReachViaDM(client: Client, userId: string) {
