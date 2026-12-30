@@ -25,7 +25,7 @@
     <img alt="Contributors" src="https://img.shields.io/github/contributors/benschlegel/Chronos?logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNEOUUwRUUiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBjbGFzcz0ibHVjaWRlIGx1Y2lkZS11c2VyIj48cGF0aCBkPSJNMTkgMjF2LTJhNCA0IDAgMCAwLTQtNEg5YTQgNCAwIDAgMC00IDR2MiIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iNyIgcj0iNCIvPjwvc3ZnPg==&logoColor=fff&style=for-the-badge&labelColor=302D41&color=7dc4e4"/></a>
   <br/>
   <a href="https://github.com/benschlegel/Chronos/actions/workflows/tests.yml">
-    <img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/benschlegel/Chronos/tests.yml?branch=main&style=for-the-badge&logo=githubactions&label=Tests&logoColor=D9E0EE&labelColor=302D41"/></a>
+    <img alt="Tests" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbenschlegel%2FChronos%2Fbadges%2Ftests.json&style=for-the-badge&logo=githubactions&logoColor=D9E0EE&labelColor=302D41"/></a>
   <a href="https://chronos.bschlegel.com/docs/">
     <img alt="Read the wiki" src="https://img.shields.io/badge/Read%20the%20Wiki-000?logo=gitbook&logoColor=D9E0EE&style=for-the-badge&labelColor=302D41&color=eed49f"/></a>
   <a href="https://discord.com/oauth2/authorize?client_id=1585814307365462048">
