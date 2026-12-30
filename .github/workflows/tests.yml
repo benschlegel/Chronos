@@ -66,7 +66,7 @@ jobs:
           const ok = process.env.CHECK_RESULT === "success" && passed > 0;
           // typecheck/lint failures also turn the badge red
           const message = ok ? `${passed} passed` : failed > 0 ? `${failed} failed, ${passed} passed` : "failing";
-          const badge = { schemaVersion: 1, label: "Tests", message, color: ok ? "brightgreen" : "red" };
+          const badge = { schemaVersion: 1, label: "Tests", message, color: ok ? "a6da95" : "ed8796" };
           fs.writeFileSync("badge/tests.json", JSON.stringify(badge));
           EOF
           cat badge/tests.json
