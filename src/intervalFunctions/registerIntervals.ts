@@ -11,13 +11,11 @@ const pingInterval = secondsToMs(5);
 const checkAliveInterval = secondsToMs(30);
 
 export function registerIntervals() {
-	// Other intervals
 	setInterval(deleteReminders, deleteInterval);
 	setInterval(checkUptime, checkAliveInterval);
 	setInterval(checkPing, pingInterval);
 	setInterval(checkWsStatus, wsInterval);
 
-	// Log registered intervals
 	logInfo(`type="config" msg="delete interval" data="${ deleteInterval }ms"`);
 	logInfo(`type="config" msg="check alive and restart interval" data="${ checkAliveInterval }ms"`);
 	logInfo(`type="config" msg="ping interval" data="${ pingInterval }ms"`);

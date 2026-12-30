@@ -15,13 +15,12 @@ import { closeDatabase, connectDatabase } from './utils/databaseAcces';
 import { secondsToMs, stringify } from './utils/functions';
 import { logError, logInfo } from './utils/logHelpers';
 
-// Docker stops containers after 10 seconds
+// docker kills after 10 seconds
 const SHUTDOWN_TIMEOUT = secondsToMs(8);
 
 const jobs: Cron[] = [];
 const runningJobs = new Set<Promise<void>>();
 
-/** Runs a function repeatedly and keeps track of it, so it's able to finish before shutting down */
 function schedule(pattern: string, run: () => Promise<void>) {
 	jobs.push(new Cron(pattern, async () => {
 		const job = run();
@@ -37,12 +36,10 @@ function schedule(pattern: string, run: () => Promise<void>) {
 handleInit();
 handleBotEvents(client);
 
-// When the client is ready, run this code (only once)
 client.once(Events.ClientReady, async readyClient => {
 	handleBotReady(readyClient);
 	registerIntervals();
 
-	// Check for due reminders every 5 seconds. This also sends overdue reminders on startup
 	schedule('*/5 * * * * *', () => sendReminders(readyClient));
 	schedule('0 * * * * *', () => sendSummaries(readyClient));
 	schedule('30 * * * * *', () => sendNags(readyClient));
@@ -50,12 +47,9 @@ client.once(Events.ClientReady, async readyClient => {
 	await deployCommands(readyClient);
 });
 
-// Register interaction handler
 client.on(Events.InteractionCreate, handleBotInteraction);
 
-// Register dm handler
 client.on(Events.MessageCreate, async message => {
-	// Don't trigger for bot messages
 	if (message.author.bot || !message.channel.isDMBased()) return;
 	try {
 		await handleDM(message);
@@ -67,7 +61,6 @@ client.on(Events.MessageCreate, async message => {
 async function shutdown() {
 	logInfo('msg="shutting down"');
 	for (const job of jobs) job.stop();
-	// Closing the database before saving what was sent would send it again after the restart
 	await Promise.race([
 		Promise.allSettled(runningJobs),
 		new Promise(resolve => setTimeout(resolve, SHUTDOWN_TIMEOUT)),
@@ -87,7 +80,6 @@ try {
 
 if (config.metricsPort !== undefined) startMetricsServer(config.metricsPort);
 
-// Log in to Discord with client token
 try {
 	await client.login(config.token);
 } catch (err) {

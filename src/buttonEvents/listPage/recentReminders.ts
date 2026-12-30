@@ -5,7 +5,6 @@ import { getCardView } from '../../components/reminderCard';
 import { findReminderById } from '../../utils/databaseAcces';
 import { getSnoozePresets } from '../../utils/snooze';
 
-/** Never replaces messages that others can see */
 async function show(interaction: ButtonInteraction, message: LayoutMessage) {
 	if (getCardView(interaction) === 'private') {
 		await updateLayout(interaction, message);

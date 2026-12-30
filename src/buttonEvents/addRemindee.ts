@@ -12,7 +12,6 @@ export async function addRemindee(interaction: ButtonInteraction, reminderId: st
 	updateUserbase(userId);
 
 	const reminder = await findReminderById(reminderId);
-	// Reminders for several people are sent in the channel by default, unless the owner isn't allowed to write there
 	const canSwitch = reminder && !reminder.isComplete && !reminder.sendInOriginalChannel && !reminder.receiverIds.includes(userId);
 	const switchToChannel = canSwitch ? await canUserPostIn(interaction, reminder.channelId, reminder.receiverIds[0]) : false;
 

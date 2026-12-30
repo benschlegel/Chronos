@@ -8,9 +8,6 @@ import { formatRecurrence, fromWallTime, toWallTime } from './recurrence';
 
 const MAX_ITEMS = 10;
 
-/**
- * Returns when the next summary should be sent
- */
 export function getNextSummaryDate(hour: number, minute: number, timezone: string, after = new Date()) {
 	const today = { ...toWallTime(after, timezone), hour, minute };
 	const date = fromWallTime(today, timezone);
@@ -26,10 +23,6 @@ function formatReminders(reminders: CreateReminder[], style: 't' | 'f') {
 	return lines.join('\n');
 }
 
-/**
- * Creates a message with everything that's coming up
- * @param isAutomatic whether the user asked for the summary just now, or enabled the daily summary
- */
 export async function renderSummary(userId: string, isAutomatic: boolean, now = new Date()) {
 	const inHours = (hours: number) => new Date(now.getTime() + hoursToMs(hours));
 	const reminders = await getAllUserReminders(userId);

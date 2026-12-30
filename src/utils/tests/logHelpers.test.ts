@@ -2,7 +2,6 @@ import { describe, test, expect, beforeAll } from 'vitest';
 import { logBanner, logDebug, logError, logInfo, logTrace, logWarn } from '../logHelpers';
 
 describe('logging', () => {
-	// disable console.log so things won't get printed during tests
 	beforeAll(() => {
 		console.log = function() {return;};
 	});

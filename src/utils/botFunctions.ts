@@ -4,10 +4,6 @@ import { config } from '../config';
 import { stringify } from './functions';
 import { logBanner, logError, logInfo, logTrace, logWarn } from './logHelpers';
 
-/**
- * Handles events like debug and error and logs them accordingly
- * @param client client to handle events for
- */
 export function handleBotEvents(client: Client<boolean>) {
 	if (config.isDebug) {
 		client.on('debug', (message) => {
@@ -36,10 +32,6 @@ export function handleBotEvents(client: Client<boolean>) {
 	});
 }
 
-/**
- * Event that gets fired a single time once the bot is ready
- * @param client instance of bot that is ready
- */
 export function handleBotReady(client: Client<true>) {
 	logInfo(`msg="Ready! Logged in as ${chalk.bgYellow(client.user.tag)}"`);
 	if (config.isDev) {
@@ -64,9 +56,6 @@ export function handleBotReady(client: Client<true>) {
 	}
 }
 
-/**
- * Handle general program startup logs
- */
 export function handleInit() {
 	logTrace(`msg="Bun version: ${ process.versions['bun'] }"`);
 	logInfo(`type="config" msg="default timezone" data="${ config.defaultTimezone }"`);

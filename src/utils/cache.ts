@@ -1,7 +1,3 @@
-/**
- * Remembers the results of database queries for a while.
- * This only works because the bot is the only one changing the database, entries have to be removed after every change.
- */
 export class QueryCache<T> {
 	private readonly entries = new Map<string, { value: Promise<T>, expiresAt: number }>();
 	private readonly load: (key: string) => Promise<T>;
@@ -20,7 +16,7 @@ export class QueryCache<T> {
 
 		this.entries.delete(key);
 		if (this.entries.size >= this.maxSize) this.entries.delete(this.entries.keys().next().value!);
-		// Storing the promise means that simultaneous requests share a single query
+		// simultaneous requests share a query
 		const entry = { value: this.load(key), expiresAt: Date.now() + this.maxAge };
 		this.entries.set(key, entry);
 		entry.value.catch(() => {

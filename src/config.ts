@@ -1,7 +1,6 @@
 import { logError } from './utils/logHelpers';
 import { isValidTimezone } from './utils/time';
 
-// CLIENT_ID is no longer needed, the application id is known after logging in
 const REQUIRED_KEYS = ['TOKEN', 'MONGO_URI'] as const;
 
 const env = globalThis.process.env;
@@ -12,7 +11,6 @@ if (missing.length > 0) {
 	process.exit(1);
 }
 
-// Falls back to the timezone of the host (can be changed via TZ)
 const systemTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const defaultTimezone = env['DEFAULT_TIMEZONE'] || systemTimezone;
 if (!isValidTimezone(defaultTimezone)) {
@@ -26,6 +24,5 @@ export const config = {
 	isDev: env['DEV'] === 'true',
 	isDebug: env['DEBUG'] === 'true',
 	defaultTimezone,
-	// Metrics are only available if a port is set
 	metricsPort: env['METRICS_PORT'] ? Number(env['METRICS_PORT']) : undefined,
 };

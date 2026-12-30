@@ -13,15 +13,11 @@ import { userCommandContexts, userCommandInstalls } from './contexts';
 
 const optionReminder = 'reminder';
 
-/**
- * Finds reminders by text, date or their number in the list
- */
 function searchReminders(reminders: CreateReminder[], query: string, timezone: string) {
 	const text = query.trim().toLowerCase();
 	return reminders
 		.map((reminder, i) => ({
 			name: truncate(`${ i + 1 }. ${ formatInTimezone(reminder.reminderDate, timezone) } → ${ reminder.reminderContent }`, 100),
-			// The position in the list would change if another reminder is sent in the meantime
 			value: reminder._id,
 			reminder,
 		}))
@@ -55,7 +51,6 @@ const command: SlashCommand = {
 
 		const input = interaction.options.getString(optionReminder, true).trim();
 		const [{ timezone }, reminders] = await Promise.all([resolveTimezone(userId), getAllUserReminders(userId)]);
-		// Users can also send a number or text without picking a suggestion
 		const reminder = reminders.find(({ _id }) => _id === input)
 			?? (/^\d+$/.test(input) ? reminders[Number(input) - 1] : searchReminders(reminders, input, timezone)[0]?.reminder);
 		if (!reminder) {

@@ -29,7 +29,6 @@ export async function submitSnoozePresets(interaction: ModalSubmitInteraction) {
 	const userId = interaction.user.id;
 	const { timezone } = await resolveTimezone(userId);
 	const texts = presetInputIds.map(id => interaction.fields.getTextInputValue(id).trim().replace(/\s+/g, ' ')).filter(Boolean);
-	// Buttons with the same id would be rejected
 	const presets = [...new Map(texts.map(text => [text.toLowerCase(), text])).values()];
 
 	const invalid = presets.find(text => parseDate(text, timezone) === 'no-date');

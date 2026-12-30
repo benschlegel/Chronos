@@ -8,12 +8,8 @@ import { isPermanentError } from '../utils/reminders';
 import { getNextSummaryDate, renderSummary } from '../utils/summary';
 
 const RETRY_DELAY = minutesToMs(5);
-// A morning summary isn't useful in the evening
 const SKIP_AFTER = hoursToMs(3);
 
-/**
- * Sends the daily summary to everyone who enabled it
- */
 export async function sendSummaries(client: Client) {
 	try {
 		await Promise.all((await findDueSummaries()).map(settings => sendSummary(client, settings)));
@@ -26,10 +22,9 @@ async function sendSummary(client: Client, { _id: userId, timezone, summary }: U
 	if (!summary) return;
 	try {
 		const next = getNextSummaryDate(summary.hour, summary.minute, timezone ?? config.defaultTimezone);
-		// Reschedule first, so the summary never gets sent twice
+		// prevents sending twice
 		if (!await rescheduleSummary(userId, summary.nextAt, next)) return;
 
-		// The date moves if sending has to be retried, compare with the time it was meant for
 		const intended = next.getTime() - hoursToMs(24);
 		if (Date.now() - intended > SKIP_AFTER) return;
 
