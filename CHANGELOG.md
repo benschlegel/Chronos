@@ -1,5 +1,59 @@
 # Changelog
 
+## 2.2.0
+
+Version 2.2 is about clarity: reminders are easier to read, messages only show the buttons you need most of the time, and dates are understood in more cases.
+
+### New features
+
+- `private` option for `/remindme`, to hide a reminder from everyone else in the channel
+- Moderators with the permission *Manage Messages* can cancel reminders of others in their channels
+- `/privacy` to see what's stored about you, and to delete it. Reminders you share are handed over to the next person who joined
+- `/feedback` to share ideas and problems, up to 3 times a day. Also available as button in `/help`
+- Moving existing reminders along with `/timezone`, so 9am stays 9am. Optional, and only for reminders that are just for you
+- `show` option for `/list-reminders`, to only include direct messages or reminders in channels
+- Links to the [wiki](https://chronos.bschlegel.com/docs/) where they're needed: when a date isn't understood, below the options of a reminder, in an empty list, in the welcome message, `/help` and `/server-settings`
+- Durations like `in 2h45`
+
+### Improvements
+
+- New look for due reminders. It now looks like a card similar to the one after creating a reminder, with a large text and the next date if it repeats
+- Consistent buttons for due reminders. *Done* comes first, followed by *Snooze 10 min*
+- Date and time can be separated by text, e.g. `friday game night at 8pm`
+- Fewer buttons. *Edit* and *Cancel* are always visible, everything else is behind *More*. It stays open, to change several options at once
+- A single *Snooze* button if several people are reminded, which leads to your own snooze presets
+- Exact remaining time in direct messages and private messages, e.g. `in 2 hours 45 minutes` instead of `in 3 hours`
+- `send-to` option for `/remindme` with the choices *Direct message* and *This channel*, instead of `deliver-in-dm`
+- Exact date on reminders that are late
+- If a date isn't understood, the error message contains what you wrote, so it isn't lost
+
+### Fixes
+
+- `game night friday at 8pm` reminds you of "game night" on Friday now. Before, `night` was used as the date and `friday` was ignored. The same applies to `morning`, `afternoon` and `evening`
+- `3/4` is April 3rd now, unless your timezone is in the US or the Philippines. Before, it was always March 4th
+- `4.3.2027` is March 4th now, no matter where you are. Before, it was April 3rd. 4/3/2027 still depends on your timezone.
+- Dates with a short year like `4.3.27` work now. Before, they were ignored
+- `today call mom at 5pm` works now. Before, it was rejected because only `today` was used as the date
+- Leftover words after `in the evening` and punctuation around dates
+- Reminders being sent again after they were canceled at the same moment
+
+### Migration
+
+- No manual steps required, existing reminders and buttons still work
+- Use `send-to:This channel` instead of `deliver-in-dm:False`
+- Dates like `3/4` start with the day now, unless your timezone is in the US or the Philippines. Existing reminders stay the same
+- One-time reminders created before this version can't be moved to another timezone, because it wasn't saved
+- A time of day on its own needs `this`, `in the` or `at`, e.g. `call mom this evening` instead of `call mom evening`
+
+### Known limitations
+
+- Up to 200 active reminders per user
+- The remaining time in direct messages doesn't change after the message was sent
+
+### Development
+
+- Tests, type checks and linting on GitHub
+
 ## 2.1.0
 
 Version 2.1 is about what happens after a reminder was created: repeating reminders can end or skip a date, important ones keep asking until they're done, and finished ones can be brought back.
