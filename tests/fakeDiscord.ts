@@ -8,7 +8,10 @@ export const DM_CHANNEL = '100000000000000003';
 export const OTHER_CHANNEL = '100000000000000005';
 export const LOCKED_CHANNEL = '100000000000000006';
 export const NO_EMBED_CHANNEL = '100000000000000010';
+export const PRIVATE_THREAD = '100000000000000011';
 export const ROLE = '100000000000000004';
+export const MODERATOR_ROLE = '100000000000000012';
+export const THREAD_MODERATOR_ROLE = '100000000000000013';
 export const BOT = '100000000000000009';
 export const ALICE = '200000000000000001';
 export const BOB = '200000000000000002';
@@ -65,6 +68,8 @@ export function createFakeDiscord() {
 		roles: [
 			{ id: GUILD, name: '@everyone', permissions: MEMBER_PERMISSIONS, position: 0, mentionable: false },
 			{ id: ROLE, name: 'team', permissions: '0', position: 1, mentionable: false },
+			{ id: MODERATOR_ROLE, name: 'moderator', permissions: String(1n << 13n), position: 2, mentionable: false },
+			{ id: THREAD_MODERATOR_ROLE, name: 'thread moderator', permissions: String((1n << 13n) | (1n << 34n)), position: 3, mentionable: false },
 		],
 		channels: [
 			{ id: CHANNEL, type: 0, name: 'general' },
@@ -72,6 +77,7 @@ export function createFakeDiscord() {
 			{ id: LOCKED_CHANNEL, type: 0, name: 'locked', permission_overwrites: [{ id: GUILD, type: 0, allow: '0', deny: String(1n << 11n) }] },
 			{ id: NO_EMBED_CHANNEL, type: 0, name: 'plain', permission_overwrites: [{ id: GUILD, type: 0, allow: '0', deny: String(1n << 14n) }] },
 		],
+		threads: [{ id: PRIVATE_THREAD, type: 12, name: 'private', parent_id: OTHER_CHANNEL, guild_id: GUILD, thread_metadata: { archived: false, auto_archive_duration: 1440, archive_timestamp: new Date().toISOString(), locked: false } }],
 	});
 	guild.members._add({ user: user(BOT), roles: [] });
 

@@ -2,9 +2,11 @@ import { Cron } from 'croner';
 import { Events } from 'discord.js';
 import { client } from './client';
 import { config } from './config';
+import { welcomeGuild } from './guildEvents/welcomeGuild';
 import { deployCommands } from './handlers/command';
 import { handleBotInteraction } from './handlers/interaction';
 import { registerIntervals } from './intervalFunctions/registerIntervals';
+import { sendEarlyReminders } from './intervalFunctions/sendEarly';
 import { sendNags } from './intervalFunctions/sendNags';
 import { sendReminders } from './intervalFunctions/sendReminders';
 import { sendSummaries } from './intervalFunctions/sendSummaries';
@@ -42,12 +44,21 @@ client.once(Events.ClientReady, async readyClient => {
 
 	schedule('*/5 * * * * *', () => sendReminders(readyClient));
 	schedule('0 * * * * *', () => sendSummaries(readyClient));
+	schedule('0 * * * * *', () => sendEarlyReminders(readyClient));
 	schedule('30 * * * * *', () => sendNags(readyClient));
 
 	await deployCommands(readyClient);
 });
 
 client.on(Events.InteractionCreate, handleBotInteraction);
+
+client.on(Events.GuildCreate, async guild => {
+	try {
+		await welcomeGuild(guild);
+	} catch (err) {
+		logError(`state="welcomeGuild" error="${ stringify(err) }"`);
+	}
+});
 
 client.on(Events.MessageCreate, async message => {
 	if (message.author.bot || !message.channel.isDMBased()) return;

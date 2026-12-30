@@ -5,10 +5,11 @@ import { cancelReminder, undoCancel } from '../buttonEvents/cancelReminder';
 import { editReminder, submitEditReminder } from '../buttonEvents/editReminder';
 import { openRecentReminder, showRecentList } from '../buttonEvents/listPage/recentReminders';
 import { manageReminder, openList, openReminder, selectReminder, showPage } from '../buttonEvents/listPage/showPage';
-import { moderateReminder } from '../buttonEvents/moderateReminder';
+import { moderateReminder, openModeration } from '../buttonEvents/moderateReminder';
 import { refreshReminder } from '../buttonEvents/refreshReminder';
 import { deleteReminderMessage, undoDone } from '../buttonEvents/sentReminder/deleteReminder';
 import { openSnoozeMenu, snoozeCustom, snoozeReminder, submitSnooze } from '../buttonEvents/sentReminder/snoozeReminder';
+import { selectEarly } from '../buttonEvents/selectEarly';
 import { skipNext } from '../buttonEvents/skipNext';
 import { toggleDelivery } from '../buttonEvents/toggleDelivery';
 import { changeUntilDone } from '../buttonEvents/toggleUntilDone';
@@ -16,6 +17,8 @@ import { turnOffSummary } from '../commands/dailySummary';
 import { openFeedback, submitFeedback } from '../commands/feedback';
 import { deleteData, openPrivacy } from '../commands/privacy';
 import { submitRemindMessage } from '../commands/remindMessage';
+import { showServerPage } from '../commands/serverReminders';
+import { editSetting, openSettings, submitSummary, submitTimezone, toggleSetting } from '../commands/settings';
 import { submitSnoozePresets } from '../commands/snoozePresets';
 import { moveExistingReminders, selectTimezone } from '../commands/timezone';
 import { ButtonCustomID, LegacyButtonCustomID, ModalCustomID, SelectCustomID } from '../types';
@@ -35,6 +38,11 @@ const buttonHandlers: Record<ButtonCustomID | LegacyButtonCustomID, ButtonHandle
 	'card-options': toggleCardOptions,
 	'open-feedback': openFeedback,
 	'moderate-reminder': moderateReminder,
+	'offer-moderation': openModeration,
+	'server-page': showServerPage,
+	'open-settings': openSettings,
+	'edit-setting': editSetting,
+	'toggle-setting': toggleSetting,
 	'open-privacy': openPrivacy,
 	'delete-data': deleteData,
 	'toggle-until-done': changeUntilDone,
@@ -63,11 +71,14 @@ const modalHandlers: Record<ModalCustomID, (interaction: ModalSubmitInteraction,
 	'snooze-modal': submitSnooze,
 	'snooze-presets-modal': submitSnoozePresets,
 	'feedback-modal': submitFeedback,
+	'timezone-modal': submitTimezone,
+	'summary-modal': submitSummary,
 };
 
-const selectHandlers: Record<SelectCustomID, (interaction: StringSelectMenuInteraction) => Promise<void>> = {
+const selectHandlers: Record<SelectCustomID, (interaction: StringSelectMenuInteraction, args: string[]) => Promise<void>> = {
 	'select-reminder': selectReminder,
 	'select-timezone': selectTimezone,
+	'select-early': selectEarly,
 };
 
 // messages sent before v2
@@ -83,7 +94,8 @@ export async function handleBotInteraction(interaction: Interaction) {
 			// presets can contain ":"
 			await handler?.(interaction, id ?? getLegacyReminderId(interaction), args.join(':'));
 		} else if (interaction.isStringSelectMenu()) {
-			await selectHandlers[interaction.customId as SelectCustomID]?.(interaction);
+			const [name, ...args] = interaction.customId.split(':');
+			await selectHandlers[name as SelectCustomID]?.(interaction, args);
 		} else if (interaction.isModalSubmit()) {
 			const [name, ...args] = interaction.customId.split(':');
 			await modalHandlers[name as ModalCustomID]?.(interaction, args);

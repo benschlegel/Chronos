@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { MAX_FEEDBACK_PER_DAY } from '../src/commands/feedback';
 import { handleBotInteraction } from '../src/handlers/interaction';
 import { parseReminder } from '../src/utils/time';
+import { welcomeGuild } from '../src/guildEvents/welcomeGuild';
+import { sendEarlyReminders } from '../src/intervalFunctions/sendEarly';
 import { MAX_NAGS, NAG_INTERVAL, sendNags } from '../src/intervalFunctions/sendNags';
 import { sendReminders } from '../src/intervalFunctions/sendReminders';
 import { handleDM } from '../src/messageEvents/directMessage';
@@ -10,7 +12,7 @@ import { MAX_ACTIVE_REMINDERS, wikiLinks } from '../src/utils/constants';
 import { addFeedback, addToUserbase, countFeedback, createReminder, findReminderById, getAllUserReminders, getGuildSettings, getUserbaseSize, getUserData, getUserSettings, updateUserSettings } from '../src/utils/databaseAcces';
 import { CreateReminder } from '../src/utils/DBTypes';
 import { moveToTimezone } from '../src/utils/moveReminders';
-import { ALICE, BOB, CHANNEL, createFakeDiscord, createId, customIds, getComponents, getText, GUILD, LOCKED_CHANNEL } from './fakeDiscord';
+import { ALICE, BOB, CHANNEL, createFakeDiscord, createId, customIds, getComponents, getText, GUILD, LOCKED_CHANNEL, MODERATOR_ROLE, NO_EMBED_CHANNEL, OTHER_CHANNEL, PRIVATE_THREAD, THREAD_MODERATOR_ROLE } from './fakeDiscord';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -310,7 +312,7 @@ describe('changing the timezone', () => {
 		const unchanged = await dates(duration, hourly, shared);
 
 		const { data } = await setTimezone(userId, 'America/New_York');
-		expect(customIds(data)).toEqual(['move-reminders']);
+		expect(customIds(data)).toEqual(['move-reminders', 'open-settings']);
 		expect(getComponents(data).find(component => component.custom_id).label).toBe('Move 2 reminders');
 		expect(await clock(once, 'Europe/Vienna')).toBe('09:00');
 
@@ -323,7 +325,7 @@ describe('changing the timezone', () => {
 		expect(await dates(duration, hourly, shared)).toEqual(unchanged);
 
 		expect(getText((await handle(discord.button('move-reminders', { userId }))).data)).toContain('nothing left');
-		expect(customIds((await setTimezone(userId, 'America/New_York')).data)).toEqual([]);
+		expect(customIds((await setTimezone(userId, 'America/New_York')).data)).toEqual(['open-settings']);
 	});
 
 	test('reminders that would be in the past are not moved', () => {
@@ -603,5 +605,206 @@ describe('caching', () => {
 		vi.spyOn(Collection.prototype, 'findOne').mockRejectedValueOnce(new Error('database is gone'));
 		await expect(getUserSettings(userId)).rejects.toThrow('gone');
 		expect(await getUserSettings(userId)).toBeNull();
+	});
+});
+
+describe('early reminders', () => {
+	const MINUTE = 60_000;
+	const early = (changes: Partial<CreateReminder> = {}) => addReminder({ reminderDate: new Date(Date.now() + HOUR - 1000), earlyMinutes: 60, ...changes });
+
+	test('are sent once, in addition to the reminder', async () => {
+		const { _id, reminderDate } = await early();
+		await sendEarlyReminders(discord.client);
+		await sendEarlyReminders(discord.client);
+		const messages = sentTo(dmChannel(ALICE));
+		expect(messages).toHaveLength(1);
+		expect(messages[0].content).toContain('Due in 1 hour: call mom');
+		expect(customIds(messages[0])).toEqual(['manage-reminder']);
+		expect(await findReminderById(_id)).toMatchObject({ isComplete: false, reminderDate });
+	});
+
+	test('are not sent too soon, too late or if canceled', async () => {
+		await early({ reminderDate: new Date(Date.now() + HOUR + MINUTE) });
+		await early({ reminderDate: new Date(Date.now() + HOUR - 10 * MINUTE) });
+		await early({ isComplete: true, isCanceled: true });
+		await sendEarlyReminders(discord.client);
+		expect(discord.requests).toHaveLength(0);
+	});
+
+	test('are sent again for the next date', async () => {
+		const { _id } = await early();
+		await sendEarlyReminders(discord.client);
+		await handle(discord.modal(`edit-reminder-modal:${ _id }`, { content: 'call mom', when: `<t:${ Math.floor((Date.now() + HOUR) / 1000) }>`, repeat: '' }, { message: {} }));
+		await sendEarlyReminders(discord.client);
+		expect(sentTo(dmChannel(ALICE))).toHaveLength(2);
+	});
+
+	test('are tried again if sending fails, but only for those who did not get it', async () => {
+		const { _id } = await early({ receiverIds: [ALICE, BOB] });
+		discord.state.fail = ({ path }) => path === dmChannel(BOB) ? 500 : undefined;
+		await sendEarlyReminders(discord.client);
+		discord.state.fail = undefined;
+		await sendEarlyReminders(discord.client);
+		await sendEarlyReminders(discord.client);
+		expect(sentTo(dmChannel(ALICE))).toHaveLength(1);
+		expect(sentTo(dmChannel(BOB))).toHaveLength(2);
+		expect(await findReminderById(_id)).toMatchObject({ isComplete: false, earlySentFor: expect.any(Date) });
+	});
+
+	test('fit into a message without embeds', async () => {
+		const receiverIds = Array.from({ length: 50 }, createId);
+		await early({ reminderDate: new Date(Date.now() + DAY - 60_000), earlyMinutes: 24 * 60, reminderContent: 'x'.repeat(1000), receiverIds, sendInOriginalChannel: true, channelId: NO_EMBED_CHANNEL });
+		await sendEarlyReminders(discord.client);
+		const [{ content }] = sentTo(`/channels/${ NO_EMBED_CHANNEL }/messages`);
+		expect(content).toContain('Due in 23 hours 59 minutes: x');
+		expect(content.length).toBeLessThanOrEqual(2000);
+	});
+
+	test('have to fit between repetitions', async () => {
+		const create = async (text: string, minutes: number) => {
+			const interaction = discord.command('remindme', [{ name: 'reminder', type: 3, value: text }, { name: 'remind-early', type: 4, value: minutes }]);
+			const { data } = await handle(interaction);
+			return { data, reminder: await findReminderById(interaction.id) };
+		};
+		for (const [text, minutes] of [['x every day at 9am', 7 * 1440], ['x every hour', 1440], ['x every day at 9am and 9pm', 1440]] as const) {
+			const { data, reminder } = await create(text, minutes);
+			expect(data.content, text).toContain('too often');
+			expect(reminder).toBeNull();
+		}
+		for (const [text, minutes] of [['x every weekday at 9am', 1440], ['x every monday', 7 * 1440]] as const) {
+			expect((await create(text, minutes)).reminder, text).toMatchObject({ earlyMinutes: minutes });
+		}
+	});
+
+	test('are removed with a message if they do not fit after editing', async () => {
+		const edit = (id: string, when: string, repeat = '') => handle(discord.modal(`edit-reminder-modal:${ id }`, { content: 'call mom', when, repeat }, { message: {} }));
+		const reminderDate = new Date(Date.now() + 3 * DAY);
+		const moved = await addReminder({ reminderDate, earlyMinutes: 1440 });
+		const { data, requests } = await edit(moved._id, 'in 2 hours');
+		expect(getText(data)).not.toContain('Also reminds');
+		expect(requests[1].body.content).toContain('1 day before was removed');
+		expect(await findReminderById(moved._id)).not.toHaveProperty('earlyMinutes');
+
+		const kept = await addReminder({ reminderDate, earlyMinutes: 1440 });
+		expect((await edit(kept._id, 'in 2 days')).requests).toHaveLength(1);
+		expect(await findReminderById(kept._id)).toMatchObject({ earlyMinutes: 1440 });
+		await edit(kept._id, 'in 2 days', 'every hour');
+		expect(await findReminderById(kept._id)).not.toHaveProperty('earlyMinutes');
+	});
+
+	test('can be chosen when creating a reminder, or later', async () => {
+		const create = async (text: string) => {
+			const interaction = discord.command('remindme', [{ name: 'reminder', type: 3, value: text }, { name: 'remind-early', type: 4, value: 60 }]);
+			const { data } = await handle(interaction);
+			return { data, reminder: await findReminderById(interaction.id) };
+		};
+		const created = await create('x in 2 hours');
+		expect(created.reminder).toMatchObject({ earlyMinutes: 60 });
+		expect(getText(created.data)).toContain('Also reminds 1 hour before');
+		expect((await create('x in 20 minutes')).reminder).toBeNull();
+
+		const { _id } = await addReminder();
+		const select = (value: string, userId = ALICE) => handle(discord.select(`select-early:${ _id }`, value, { userId }));
+		expect((await select('10', BOB)).data.flags).toBe(EPHEMERAL);
+		expect((await select('1440')).data.content).toContain('too soon');
+		await select('10');
+		expect(await findReminderById(_id)).toMatchObject({ earlyMinutes: 10 });
+		await select('0');
+		expect(await findReminderById(_id)).not.toHaveProperty('earlyMinutes');
+	});
+});
+
+describe('/settings', () => {
+	const open = (userId: string) => handle(discord.command('settings', [], { userId }));
+	const submit = (userId: string, id: string, values: Record<string, string>) => handle(discord.modal(id, values, { userId, message: { flags: EPHEMERAL } }));
+
+	test('defaults apply to new reminders, unless chosen otherwise', async () => {
+		const userId = createId();
+		expect(customIds((await open(userId)).data)).toEqual([...Array(3).fill('edit-setting'), ...Array(3).fill('toggle-setting')]);
+		for (const key of ['isPrivateByDefault', 'isUntilDoneByDefault']) await handle(discord.button(`toggle-setting:${ key }:on`, { userId }));
+
+		const create = async (...options: object[]) => {
+			const interaction = discord.command('remindme', [{ name: 'reminder', type: 3, value: 'x in 2 hours' }, ...options], { userId });
+			await handle(interaction);
+			return findReminderById(interaction.id);
+		};
+		expect(await create()).toMatchObject({ isPrivate: true, untilDone: true });
+		expect(await create({ name: 'private', type: 5, value: false }, { name: 'until-done', type: 5, value: false })).not.toMatchObject({ isPrivate: true });
+		expect(await create({ name: 'send-to', type: 3, value: 'channel' })).toMatchObject({ sendInOriginalChannel: true });
+	});
+
+	test('the clock follows the timezone until it is changed', async () => {
+		const userId = createId();
+		const { _id } = await addReminder({ receiverIds: [userId] });
+		const edit = async () => (await handle(discord.button(`edit-reminder:${ _id }`, { userId }))).data.components[1].component.value;
+		expect(await edit()).not.toMatch(/[ap]m$/);
+		await updateUserSettings(userId, { timezone: 'America/New_York' });
+		expect(await edit()).toMatch(/[ap]m$/);
+		await handle(discord.button('toggle-setting:is12Hour:off', { userId }));
+		expect(await edit()).not.toMatch(/[ap]m$/);
+	});
+
+	test('timezone, summary and snooze buttons can be changed', async () => {
+		const userId = createId();
+		for (const setting of ['timezone', 'snooze', 'summary']) expect((await handle(discord.button(`edit-setting:${ setting }`, { userId }))).requests[0].body.type).toBe(9);
+
+		expect(customIds((await submit(userId, 'timezone-modal', { timezone: 'usa' })).data)).toEqual(['select-timezone', 'open-settings']);
+		expect((await submit(userId, 'timezone-modal', { timezone: 'middle earth' })).data.content).toContain('❌');
+		await submit(userId, 'timezone-modal', { timezone: 'austin' });
+		await updateUserSettings(userId, { canReceiveDMs: true });
+		expect((await submit(userId, 'summary-modal', { summary: 'whenever' })).data.flags).toBe(EPHEMERAL);
+		expect(getText((await submit(userId, 'summary-modal', { summary: '7:30' })).data)).toContain('Every day at 7:30 am');
+		expect(getText((await submit(userId, 'snooze-presets-modal', { first: '5 min', second: '', third: '' })).data)).toContain('5 min');
+		expect(await getUserSettings(userId)).toMatchObject({ timezone: 'America/Chicago', summary: { hour: 7, minute: 30 }, snoozePresets: ['5 min'] });
+
+		await submit(userId, 'summary-modal', { summary: '' });
+		expect(await getUserSettings(userId)).not.toHaveProperty('summary');
+	});
+});
+
+describe('/server-reminders', () => {
+	test('only shows reminders in moderated channels, which can be canceled', async () => {
+		const reminderContent = createId();
+		const { _id } = await addReminder({ reminderContent, reminderDate: new Date(Date.now() + 1000), channelId: OTHER_CHANNEL, receiverIds: [BOB], sendInOriginalChannel: true });
+		await addReminder({ reminderContent: 'secret', reminderDate: new Date(Date.now() + 1000), receiverIds: [BOB] });
+		const list = async (userId?: string) => getText((await handle(discord.command('server-reminders', [], { userId }))).data);
+		expect(await list()).toContain(reminderContent);
+		expect(await list()).not.toContain('secret');
+		expect(await list(BOB)).toContain('Nothing coming up');
+
+		expect((await handle(discord.button(`offer-moderation:${ _id }`, { userId: BOB }))).data.content).toContain('not allowed');
+		const { data } = await handle(discord.button(`offer-moderation:${ _id }`));
+		expect(customIds(data)).toEqual(['moderate-reminder']);
+		await handle(discord.button(`moderate-reminder:${ _id }`));
+		expect(await findReminderById(_id)).toMatchObject({ isCanceled: true, isModerated: true });
+		expect(getText((await handle(discord.button('server-page:1:refresh'))).data)).not.toContain(reminderContent);
+	});
+});
+
+describe('private threads', () => {
+	test('are only shown to moderators who can see them', async () => {
+		const reminderContent = createId();
+		const { _id } = await addReminder({ reminderContent, reminderDate: new Date(Date.now() + 1000), channelId: PRIVATE_THREAD, receiverIds: [ALICE], sendInOriginalChannel: true });
+		const list = async (role: string) => getText((await handle(discord.command('server-reminders', [], { userId: BOB, roles: [role] }))).data);
+		expect(await list(MODERATOR_ROLE)).not.toContain(reminderContent);
+		expect(await list(THREAD_MODERATOR_ROLE)).toContain(reminderContent);
+
+		const offer = async (role: string) => JSON.stringify((await handle(discord.button(`offer-moderation:${ _id }`, { userId: BOB, roles: [role] }))).data);
+		expect(await offer(MODERATOR_ROLE)).not.toContain(reminderContent);
+		expect(await offer(THREAD_MODERATOR_ROLE)).toContain(reminderContent);
+	});
+});
+
+describe('new servers', () => {
+	test('get a short message, if there is a channel for it', async () => {
+		const guild = discord.client.guilds.cache.get(GUILD)!;
+		await welcomeGuild(guild);
+		guild.systemChannelId = LOCKED_CHANNEL;
+		await welcomeGuild(guild);
+		expect(discord.requests).toHaveLength(0);
+
+		guild.systemChannelId = CHANNEL;
+		await welcomeGuild(guild);
+		expect(getText(sentTo(`/channels/${ CHANNEL }/messages`)[0])).toContain('/remindme');
 	});
 });

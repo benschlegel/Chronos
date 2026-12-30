@@ -1,5 +1,7 @@
-import { BaseInteraction, MessageFlags, MessageFlagsBitField, TimestampStyles, time } from 'discord.js';
+import { ActionRowBuilder, BaseInteraction, MessageFlags, MessageFlagsBitField, StringSelectMenuBuilder, TimestampStyles, time } from 'discord.js';
+import { SelectCustomID } from '../types';
 import { CreateReminder } from '../utils/DBTypes';
+import { EARLY_OPTIONS, formatEarly } from '../utils/early';
 import { truncate } from '../utils/functions';
 import { formatRecurrence } from '../utils/recurrence';
 import { formatTimeUntil } from '../utils/time';
@@ -29,6 +31,7 @@ export function renderReminderCard(reminder: CreateReminder, view: CardView, vie
 			`📬 ${ reminder.sendInOriginalChannel ? `In <#${ reminder.channelId }>` : 'Via DM' }`,
 		);
 		if (reminder.recurrence) lines.push(`🔁 Repeats ${ formatRecurrence(reminder.recurrence) }`);
+		if (reminder.earlyMinutes) lines.push(`⏱️ Also reminds ${ formatEarly(reminder.earlyMinutes) }`);
 		if (reminder.untilDone) lines.push('🔔 Reminds again until it\'s done');
 		const isOnlyForViewer = view !== 'public' && isOwner && reminder.receiverIds.length === 1;
 		if (view !== 'dm' && !isOnlyForViewer) lines.push(`👥 ${ truncate(reminder.receiverIds.map(id => `<@${ id }>`).join(' '), 1200) }`);
@@ -41,6 +44,15 @@ export function renderReminderCard(reminder: CreateReminder, view: CardView, vie
 	);
 	if (timezoneHint) container.addTextDisplayComponents(textBlock(`-# Using ${ timezoneHint } time. Wrong? Use /timezone`));
 	return layoutMessage(container, getCardButtons(reminder, view, isOwner, isExpanded));
+}
+
+function earlySelect({ _id, earlyMinutes = 0 }: CreateReminder) {
+	const customId: SelectCustomID = 'select-early';
+	return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
+		.setCustomId(`${ customId }:${ _id }`)
+		.addOptions([{ name: 'No earlier reminder', value: 0 }, ...EARLY_OPTIONS].map(({ name, value }) => ({
+			label: value ? `Also remind ${ name }` : name, value: String(value), default: value === earlyMinutes,
+		}))));
 }
 
 function getCardButtons(reminder: CreateReminder, view: CardView, isOwner: boolean, isExpanded: boolean) {
@@ -56,7 +68,7 @@ function getCardButtons(reminder: CreateReminder, view: CardView, isOwner: boole
 	const toggle = canToggle ? [toggleDeliveryButton(id, reminder.sendInOriginalChannel)] : [];
 
 	const skip = reminder.recurrence ? [skipButton(reminder)] : [];
-	const options = isExpanded ? [buttonRow(...toggle, toggleUntilDoneButton(id, Boolean(reminder.untilDone)), ...skip, wikiButton('options', 'What\'s this?'))] : [];
+	const options = isExpanded ? [buttonRow(...toggle, toggleUntilDoneButton(id, Boolean(reminder.untilDone)), ...skip, wikiButton('options', 'What\'s this?')), earlySelect(reminder)] : [];
 	const more = optionsButton(id, isExpanded);
 
 	switch (view) {

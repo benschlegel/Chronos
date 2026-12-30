@@ -6,7 +6,9 @@ import listReminders from '../commands/listReminders';
 import privacy from '../commands/privacy';
 import remindMessage from '../commands/remindMessage';
 import remindme from '../commands/remindme';
+import serverReminders from '../commands/serverReminders';
 import serverSettings from '../commands/serverSettings';
+import settings from '../commands/settings';
 import showReminder from '../commands/showReminder';
 import snoozePresets from '../commands/snoozePresets';
 import timezone from '../commands/timezone';
@@ -15,7 +17,7 @@ import { stringify } from '../utils/functions';
 import { logError, logInfo } from '../utils/logHelpers';
 
 export const slashCommands = new Collection<string, SlashCommand>(
-	[dailySummary, feedback, help, listReminders, privacy, remindme, serverSettings, showReminder, snoozePresets, timezone].map(command => [command.command.name, command]),
+	[dailySummary, feedback, help, listReminders, privacy, remindme, serverReminders, serverSettings, settings, showReminder, snoozePresets, timezone].map(command => [command.command.name, command]),
 );
 export const messageCommands = new Collection<string, MessageCommand>(
 	[remindMessage].map(command => [command.command.name, command]),

@@ -3,7 +3,7 @@ import { buttonRow, feedbackButton, openListButton, wikiButton } from './buttons
 import { createContainer, layoutMessage, textBlock } from './layout';
 import { wikiLinks } from '../utils/constants';
 
-function mentionCommand(client: Client, name: string) {
+export function mentionCommand(client: Client, name: string) {
 	const command = client.application?.commands.cache.find(({ name: commandName }) => commandName === name.split(' ')[0]);
 	return command ? `</${ name }:${ command.id }>` : `\`/${ name }\``;
 }
@@ -27,14 +27,17 @@ export function renderHelp(client: Client) {
 		[
 			'### 📚 Manage',
 			`${ command('list-reminders') } – edit, skip, cancel, or bring back something that's done`,
+			'Press **More** on a reminder to also be reminded earlier, e.g. 1 hour before.',
 			`${ command('show-reminder') } – search for a single reminder`,
 			`${ command('daily-summary enable') } – what's coming up, every day via DM`,
 		],
 		[
 			'### ⚙️ Make it yours',
+			`${ command('settings') } – everything in one place`,
 			`${ command('timezone') } – so 9am is *your* 9am`,
 			`${ command('snooze-presets') } – your own snooze buttons`,
 			`${ command('server-settings show') } – for server admins`,
+			`${ command('server-reminders') } – for moderators`,
 		],
 	];
 

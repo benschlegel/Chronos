@@ -1,5 +1,5 @@
 import { Client, EmbedBuilder, Message, MessageCreateOptions, PermissionFlagsBits, TimestampStyles, time } from 'discord.js';
-import { deliveredReminderRows } from '../components/buttons';
+import { buttonRow, deliveredReminderRows, manageButton } from '../components/buttons';
 import { reminderHeading } from '../components/layout';
 import { reminderTimeGauge, sentReminderAmountGauge } from '../monitoring/prometheus';
 import { addDeliveredReceivers, findDueReminders, rescheduleReminder, resetCanReceiveDMs, setReminderDone } from '../utils/databaseAcces';
@@ -10,6 +10,7 @@ import { logDebug, logError, logWarn } from '../utils/logHelpers';
 import { formatRecurrence, getNextOccurrence } from '../utils/recurrence';
 import { isPermanentError } from '../utils/reminders';
 import { getSnoozePresets, SnoozePreset } from '../utils/snooze';
+import { formatTimeUntil } from '../utils/time';
 import { NAG_INTERVAL } from './sendNags';
 
 const RETRY_DELAY = minutesToMs(1);
@@ -131,15 +132,16 @@ interface Delivery {
 	messages: Record<string, SentMessage>;
 	onDelivered?: () => Promise<void>;
 	isNag?: boolean;
+	isEarly?: boolean;
 }
 
 const toSentMessage = ({ channelId, id }: Message): SentMessage => ({ channelId, messageId: id });
 
-export async function deliverReminder(client: Client, reminder: CreateReminder, { deliveredTo, messages, onDelivered, isNag }: Delivery): Promise<boolean> {
+export async function deliverReminder(client: Client, reminder: CreateReminder, { deliveredTo, messages, onDelivered, isNag, isEarly }: Delivery): Promise<boolean> {
 	let note = '';
 	if (reminder.sendInOriginalChannel) {
 		try {
-			messages.channel = toSentMessage(await sendInChannel(client, reminder, reminder.receiverIds, { isNag }));
+			messages.channel = toSentMessage(await sendInChannel(client, reminder, reminder.receiverIds, { isNag, isEarly }));
 			return true;
 		} catch (err) {
 			logWarn(`msg="couldn't send reminder in channel" id="${ reminder._id }" error="${ stringify(err) }"`);
@@ -155,7 +157,7 @@ export async function deliverReminder(client: Client, reminder: CreateReminder, 
 	await Promise.all(receivers.map(async receiverId => {
 		try {
 			const presets = await getSnoozePresets([receiverId]);
-			messages[receiverId] = toSentMessage(await client.users.send(receiverId, createMessage(reminder, { note, presets, isNag, dueAt: getDueDate(reminder, isNag) })));
+			messages[receiverId] = toSentMessage(await client.users.send(receiverId, createMessage(reminder, { note, presets, isNag, isEarly, dueAt: getDueDate(reminder, isNag) })));
 		} catch (err) {
 			logWarn(`msg="couldn't send reminder via DM" id="${ reminder._id }" error="${ stringify(err) }"`);
 			if (isPermanentError(err)) {
@@ -173,7 +175,7 @@ export async function deliverReminder(client: Client, reminder: CreateReminder, 
 	if (unreachable.length > 0 && !reminder.sendInOriginalChannel && reminder.guildId !== null) {
 		try {
 			const origin = { ...reminder, channelId: reminder.originChannelId ?? reminder.channelId };
-			messages.channel = toSentMessage(await sendInChannel(client, origin, unreachable, { note: '-# I couldn\'t send you a DM, please check your privacy settings.', isNag }));
+			messages.channel = toSentMessage(await sendInChannel(client, origin, unreachable, { note: '-# I couldn\'t send you a DM, please check your privacy settings.', isNag, isEarly }));
 		} catch (err) {
 			logError(`msg="couldn't reach receivers" id="${ reminder._id }" error="${ stringify(err) }"`);
 			if (!isPermanentError(err)) return false;
@@ -189,7 +191,7 @@ export async function deliverReminder(client: Client, reminder: CreateReminder, 
 
 const getDueDate = ({ nag, reminderDate }: CreateReminder, isNag = false) => isNag && nag ? nag.dueAt : reminderDate;
 
-async function sendInChannel(client: Client, reminder: CreateReminder, receiverIds: string[], options: Pick<MessageOptions, 'note' | 'isNag'>) {
+async function sendInChannel(client: Client, reminder: CreateReminder, receiverIds: string[], options: Pick<MessageOptions, 'note' | 'isNag' | 'isEarly'>) {
 	const channel = await client.channels.fetch(reminder.channelId);
 	if (!channel?.isSendable()) throw new Error('channel does not support messages');
 
@@ -222,6 +224,7 @@ interface MessageOptions {
 	note?: string;
 	isHidden?: boolean;
 	isNag?: boolean;
+	isEarly?: boolean;
 	canEmbed?: boolean;
 	presets?: SnoozePreset[];
 	dueAt?: Date;
@@ -234,28 +237,30 @@ function describeNext({ recurrence, reminderDate, isComplete }: CreateReminder) 
 	return next ? ` · next ${ time(next, TimestampStyles.ShortDateTime) }` : ' · this was the last time';
 }
 
-export function createMessage(reminder: CreateReminder, { tags = [], note = '', isHidden = false, isNag = false, canEmbed = true, presets, dueAt }: MessageOptions) {
-	const text = isHidden ? 'Your private reminder is due!' : reminder.reminderContent || DEFAULT_REMINDER_CONTENT;
+export function createMessage(reminder: CreateReminder, { tags = [], note = '', isHidden = false, isNag = false, isEarly = false, canEmbed = true, presets, dueAt }: MessageOptions) {
+	const text = isHidden ? `Your private reminder is due${ isEarly ? ' soon' : '' }!` : reminder.reminderContent || DEFAULT_REMINDER_CONTENT;
 	const hasText = !isHidden && text !== DEFAULT_REMINDER_CONTENT;
 	const details: string[] = [];
 	if (dueAt) {
 		const isLate = !isNag && Date.now() - dueAt.getTime() > LATE_AFTER;
 		details.push(`📅 ${ isNag || isLate ? 'Was due' : 'Due' } ${ time(dueAt, TimestampStyles.ShortDateTime) }${ isLate ? ' (sorry, I\'m late)' : '' }`);
 	}
-	if (reminder.recurrence) details.push(`🔁 Repeats ${ formatRecurrence(reminder.recurrence) }${ describeNext(reminder) }`);
+	if (reminder.recurrence) details.push(`🔁 Repeats ${ formatRecurrence(reminder.recurrence) }${ isEarly ? '' : describeNext(reminder) }`);
 	if (reminder.untilDone && !isNag) details.push('🔔 Reminds again until it\'s done');
 	if (reminder.messageUrl && !isHidden) details.push(`🔗 [Jump to message](${ reminder.messageUrl })`);
 
+	const remaining = formatTimeUntil(reminder.reminderDate);
+	const label = isEarly ? `Due ${ remaining }` : isNag ? 'Still open' : 'Reminder';
 	const footer = [...(canEmbed ? [] : details), tags.join(' '), note].filter(Boolean).join('\n');
 	const preview = canEmbed
 		? truncate(text.replace(/\s+/g, ' '), MAX_PREVIEW_LENGTH)
-		: truncate(text, MAX_MESSAGE_LENGTH - footer.length - 20);
-	const summary = hasText ? `${ isNag ? 'Still open' : 'Reminder' }: ${ preview }` : isHidden ? preview : 'Your reminder is due!';
-	const heading = reminderHeading(isNag ? '🔔' : '⏰', isHidden ? 'Private reminder' : text);
+		: truncate(text, MAX_MESSAGE_LENGTH - footer.length - `${ label }: \n`.length);
+	const summary = hasText ? `${ label }: ${ preview }` : isHidden ? preview : `Your reminder is due${ isEarly ? ` ${ remaining }` : '' }!`;
+	const heading = reminderHeading(isEarly ? '⏱️' : isNag ? '🔔' : '⏰', isHidden ? 'Private reminder' : text);
 	return {
 		content: [summary, footer].filter(Boolean).join('\n'),
 		embeds: canEmbed ? [new EmbedBuilder().setColor(accentColor).setDescription([heading, ...details].join('\n'))] : [],
-		components: deliveredReminderRows(reminder, presets),
+		components: isEarly ? [buttonRow(manageButton(reminder._id, 'Edit or cancel').setEmoji('✏️'))] : deliveredReminderRows(reminder, presets),
 		allowedMentions: { parse: [] },
 	} satisfies MessageCreateOptions;
 }

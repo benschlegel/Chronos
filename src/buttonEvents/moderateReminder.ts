@@ -9,6 +9,8 @@ import { canModerate } from '../utils/location';
 import { logInfo, logWarn } from '../utils/logHelpers';
 import { formatRecurrence } from '../utils/recurrence';
 
+const notAllowedText = '⌛ This reminder isn\'t active anymore, or you\'re not allowed to cancel it.';
+
 const shorten = (text: string) => truncate(text.replace(/\s+/g, ' '), 200);
 
 export async function offerModeration(interaction: ButtonInteraction, reminder: CreateReminder, cardId?: string) {
@@ -23,11 +25,17 @@ export async function offerModeration(interaction: ButtonInteraction, reminder: 
 	return true;
 }
 
+export async function openModeration(interaction: ButtonInteraction, reminderId: string) {
+	const reminder = await findReminderById(reminderId);
+	if (reminder && await offerModeration(interaction, reminder)) return;
+	await interaction.reply({ content: notAllowedText, flags: MessageFlags.Ephemeral });
+}
+
 export async function moderateReminder(interaction: ButtonInteraction, reminderId: string, cardId: string) {
 	const reminder = await findReminderById(reminderId);
 	const canceled = reminder && canModerate(interaction, reminder) ? await cancelAsModerator(reminderId, reminder.channelId) : null;
 	if (!canceled) {
-		await interaction.reply({ content: '⌛ This reminder isn\'t active anymore, or you\'re not allowed to cancel it.', flags: MessageFlags.Ephemeral });
+		await interaction.reply({ content: notAllowedText, flags: MessageFlags.Ephemeral });
 		return;
 	}
 	logInfo(`msg="reminder canceled by moderator" id="${ reminderId }" guildId="${ interaction.guildId }"`);

@@ -38,7 +38,7 @@ const reminderOption = (value: string) => ({ name: 'reminder', type: 3, value })
 
 describe('commands', () => {
 	test('command definitions are valid', () => {
-		expect(getCommandData().map(command => command.name).sort()).toEqual(['Remind me about this', 'daily-summary', 'feedback', 'help', 'list-reminders', 'privacy', 'remindme', 'server-settings', 'show-reminder', 'snooze-presets', 'timezone']);
+		expect(getCommandData().map(command => command.name).sort()).toEqual(['Remind me about this', 'daily-summary', 'feedback', 'help', 'list-reminders', 'privacy', 'remindme', 'server-reminders', 'server-settings', 'settings', 'show-reminder', 'snooze-presets', 'timezone']);
 	});
 
 	test('/remindme saves and confirms the reminder', async () => {
@@ -142,6 +142,47 @@ describe('commands', () => {
 		expect(await create({ name: 'send-to', type: 3, value: 'channel' })).toBe(true);
 	});
 
+	test('/remindme can send to another channel, if everyone is allowed to post there', async () => {
+		const create = async (channelId: string, options: object[] = [], userId = ALICE) => {
+			const resolved = { channels: { [channelId]: { id: channelId, type: 0, name: 'x', permissions: '0' } } };
+			const interaction = discord.command('remindme', [reminderOption('x in 2 hours'), { name: 'channel', type: 7, value: channelId }, ...options], { userId }, resolved);
+			const { data } = await handle(interaction);
+			return { data, reminder: await findReminderById(interaction.id) };
+		};
+		expect((await create(OTHER_CHANNEL)).reminder).toMatchObject({ channelId: OTHER_CHANNEL, originChannelId: CHANNEL, sendInOriginalChannel: true });
+		expect((await create(LOCKED_CHANNEL)).data.content).toContain('I\'m not allowed');
+		const conflict = await create(OTHER_CHANNEL, [{ name: 'send-to', type: 3, value: 'dm' }]);
+		expect(conflict.data.content).toContain('`send-to`');
+		expect(conflict.reminder).toBeNull();
+	});
+
+	test('long reminders keep their preview and full text', async () => {
+		const text = `${ 'very long '.repeat(20) }tomorrow at 9am`;
+		const { data: { choices } } = await handle(discord.autocomplete('remindme', reminderOption(text)));
+		expect(choices).toHaveLength(1);
+		expect(choices[0].value.length).toBeLessThanOrEqual(100);
+
+		const interaction = discord.command('remindme', [reminderOption(choices[0].value)]);
+		await handle(interaction);
+		expect((await findReminderById(interaction.id))?.reminderContent).toBe('very long '.repeat(20).trim());
+		expect((await handle(discord.command('remindme', [reminderOption(choices[0].value)], { userId: BOB }))).data.content).toContain('type your reminder again');
+	});
+
+	test('suggestions for long reminders still work after typing more', async () => {
+		const suggest = async (text: string) => (await handle(discord.autocomplete('remindme', reminderOption(text)))).data.choices;
+		const text = 'very long '.repeat(20);
+		const choices = await suggest(text);
+		expect(new Set(choices.map(({ value }: { value: string }) => value)).size).toBe(5);
+		await suggest(`${ text }or longer`);
+		await suggest('short');
+
+		const interaction = discord.command('remindme', [reminderOption(choices[1].value)]);
+		await handle(interaction);
+		const reminder = await findReminderById(interaction.id);
+		expect(reminder?.reminderContent).toBe(text.trim());
+		expect(Math.abs(reminder!.reminderDate.getTime() - Date.now() - 3 * HOUR)).toBeLessThan(60_000);
+	});
+
 	test('autocomplete previews reminders and searches existing ones', async () => {
 		const preview = await handle(discord.autocomplete('remindme', reminderOption('call mom in 2 hours')));
 		expect(preview).toMatchObject({ type: 8, data: { choices: [{ value: 'call mom in 2 hours' }] } });
@@ -201,7 +242,7 @@ describe('buttons', () => {
 		const joined = await handle(discord.button(`add-remindee:${ _id }`, { userId: BOB }));
 		expect(joined.type).toBe(7);
 		expect(getText(joined.data)).toContain(BOB);
-		expect(joined.followUps[0].flags).toBe(EPHEMERAL);
+		expect(joined.followUps[0]).toMatchObject({ flags: EPHEMERAL, content: expect.stringContaining('instead of via DM') });
 
 		for (const action of ['edit-reminder', 'toggle-delivery', 'add-remindee']) {
 			expect((await handle(discord.button(`${ action }:${ _id }`, { userId: BOB }))).data.flags).toBe(EPHEMERAL);
@@ -225,7 +266,7 @@ describe('buttons', () => {
 
 	test('more options are only shown to the creator, and stay open after choosing one', async () => {
 		const { _id } = await addReminder({ recurrence: { unit: 'day', interval: 1, anchor: new Date(), timezone: 'UTC' } });
-		const options = ['toggle-delivery', 'toggle-until-done', 'skip-next'];
+		const options = ['toggle-delivery', 'toggle-until-done', 'skip-next', 'select-early'];
 		const main = ['add-remindee', 'edit-reminder', 'cancel-reminder', 'card-options'];
 		expect((await handle(discord.button(`card-options:${ _id }:show`, { userId: BOB }))).data.flags).toBe(EPHEMERAL);
 		expect(customIds((await handle(discord.button(`card-options:${ _id }:show`))).data)).toEqual([...main, ...options]);
@@ -431,6 +472,34 @@ describe('recurring reminders', () => {
 		expect(await findReminderById(_id)).toMatchObject({ recurrence: { unit: 'day' } });
 		await edit('');
 		expect(await findReminderById(_id)).not.toHaveProperty('recurrence');
+	});
+
+	test('several times per day can be moved to one of them, but not to a different time', async () => {
+		const { _id } = await addReminder();
+		const modal = async () => (await handle(discord.button(`edit-reminder:${ _id }`))).data;
+		const edit = async (when: string, repeat?: string) => {
+			const { custom_id, components } = await modal();
+			return handle(discord.modal(custom_id, { content: 'x', when, repeat: repeat ?? components[2].component.value }, { message: {} }));
+		};
+		await edit('tomorrow at 9am', 'every day at 9am and 9pm');
+		const before = await findReminderById(_id);
+		const year = new Date().getFullYear() + 1;
+
+		expect((await edit(`2 Jan ${ year }, 14:00`)).data.content).toContain('several times');
+		expect(await findReminderById(_id)).toEqual(before);
+		await edit(`2 Jan ${ year }, 21:00`);
+		const moved = (await findReminderById(_id))!;
+		expect(moved.reminderDate).toEqual(new Date(`${ year }-01-02T20:00:00Z`));
+		expect(moved.recurrence).toMatchObject({ anchor: moved.reminderDate, times: [{ hour: 9, minute: 0 }, { hour: 21, minute: 0 }] });
+	});
+
+	test('the longest repetition can be edited', async () => {
+		const times = Array.from({ length: 10 }, (_, i) => ({ hour: 10 + i, minute: 30 }));
+		const recurrence = { unit: 'week', interval: 999, days: [0, 1, 2, 3, 4, 5, 6], times, anchor: new Date(), timezone: 'UTC', until: new Date('2030-09-30T20:30:00Z') } as const;
+		const { _id } = await addReminder({ recurrence: { ...recurrence, days: [...recurrence.days] } });
+		const { value, max_length } = (await handle(discord.button(`edit-reminder:${ _id }`))).data.components[2].component;
+		expect(value.length).toBeGreaterThan(150);
+		expect(value.length).toBeLessThanOrEqual(max_length);
 	});
 
 	test('can be managed from the message that was sent', async () => {

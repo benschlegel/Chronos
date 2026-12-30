@@ -2,6 +2,8 @@ import { Filter, MongoClient, UpdateFilter } from 'mongodb';
 import { config } from '../config';
 import { QueryCache } from './cache';
 import { MAX_ITEMS_PER_PAGE, MAX_RECEIVERS } from './constants';
+import { EARLY_WINDOW_MS, EarlyFields, MAX_EARLY_MINUTES } from './early';
+import { minutesToMs } from './functions';
 import { CreateReminder, Feedback, GuildSettings, ListFilter, Nag, ParsedReminder, SentMessage, Userbase, UserSettings } from './DBTypes';
 
 export const dbName = !config.isDev ? 'Chronos' : 'Chronos-Dev';
@@ -52,6 +54,7 @@ export async function connectDatabase() {
 	await reminderCollection.createIndexes([
 		{ key: { isComplete: 1, reminderDate: 1 } },
 		{ key: { receiverIds: 1, isComplete: 1, reminderDate: 1 } },
+		{ key: { channelId: 1, isComplete: 1, reminderDate: 1 } },
 		{ key: { 'nag.nextAt': 1 }, sparse: true },
 		{ key: { mention: 1 }, sparse: true },
 	]);
@@ -102,6 +105,37 @@ export async function rescheduleReminder(reminder: CreateReminder, nextDate: Dat
 	await changeReminders(reminderCollection.updateOne(
 		{ _id: reminder._id, isComplete: false, reminderDate: reminder.reminderDate },
 		{ $set: { reminderDate: nextDate, ...(nag && { nag }) }, $unset: { deliveredTo: '' } },
+	));
+}
+
+export async function findDueEarlyReminders(now = new Date()) {
+	const earlyMs = { $multiply: ['$earlyMinutes', minutesToMs(1)] };
+	return reminderCollection.find({
+		isComplete: false,
+		earlyMinutes: { $exists: true },
+		reminderDate: { $gt: now, $lte: new Date(now.getTime() + minutesToMs(MAX_EARLY_MINUTES)) },
+		$expr: { $and: [
+			{ $lte: ['$reminderDate', { $add: [now, earlyMs] }] },
+			{ $gt: ['$reminderDate', { $add: [new Date(now.getTime() - EARLY_WINDOW_MS), earlyMs] }] },
+			{ $ne: ['$reminderDate', '$earlySentFor'] },
+		] },
+	}).toArray();
+}
+
+export async function claimEarlyReminder({ _id, reminderDate }: CreateReminder) {
+	const result = await reminderCollection.updateOne({ _id, reminderDate, isComplete: false, earlySentFor: { $ne: reminderDate } }, { $set: { earlySentFor: reminderDate } });
+	return result.modifiedCount > 0;
+}
+
+export async function releaseEarlyReminder({ _id, reminderDate }: CreateReminder) {
+	await reminderCollection.updateOne({ _id, earlySentFor: reminderDate }, { $unset: { earlySentFor: '' } });
+}
+
+export async function setEarlyReminder(id: string, userId: string, early: EarlyFields) {
+	return changeReminders(reminderCollection.findOneAndUpdate(
+		activeAndOwnedBy(id, userId),
+		early.earlyMinutes ? { $set: early, ...(!early.earlySentFor && { $unset: { earlySentFor: '' } }) } : { $unset: { earlyMinutes: '', earlySentFor: '' } },
+		{ returnDocument: 'after' },
 	));
 }
 
@@ -167,15 +201,18 @@ export async function restoreReminder(id: string, userId: string) {
 	));
 }
 
-export async function updateReminder(id: string, userId: string, changes: ParsedReminder) {
+export async function updateReminder(id: string, userId: string, changes: ParsedReminder, early?: EarlyFields) {
 	return changeReminders(reminderCollection.findOneAndUpdate(
 		activeAndOwnedBy(id, userId),
 		{
 			$set: {
 				reminderContent: changes.reminderContent, reminderDate: changes.reminderDate,
-				...(changes.recurrence && { recurrence: changes.recurrence }), ...(changes.timezone && { timezone: changes.timezone }),
+				...(changes.recurrence && { recurrence: changes.recurrence }), ...(changes.timezone && { timezone: changes.timezone }), ...early,
 			},
-			$unset: { deliveredTo: '', ...(!changes.recurrence && { recurrence: '' }), ...(!changes.timezone && { timezone: '' }) },
+			$unset: {
+				deliveredTo: '', ...(!changes.recurrence && { recurrence: '' }), ...(!changes.timezone && { timezone: '' }),
+				...(early && !early.earlyMinutes && { earlyMinutes: '' }), ...(early && !early.earlySentFor && { earlySentFor: '' }),
+			},
 		},
 		{ returnDocument: 'after' },
 	));
@@ -245,13 +282,23 @@ export async function getGlobalActiveDocuments() {
 	return reminderCollection.countDocuments({ isComplete: false });
 }
 
+function getPage(requestedPage: number, total: number) {
+	const maxPages = Math.max(1, Math.ceil(total / MAX_ITEMS_PER_PAGE));
+	return { page: Math.min(Math.max(1, requestedPage), maxPages), maxPages, total };
+}
+
+export async function getChannelRemindersPage(channelIds: string[], requestedPage: number) {
+	const filter: Filter<CreateReminder> = { channelId: { $in: channelIds }, isComplete: false, sendInOriginalChannel: true };
+	const pages = getPage(requestedPage, await reminderCollection.countDocuments(filter));
+	const reminders = await reminderCollection.find(filter, { sort: { reminderDate: 'asc', _id: 'asc' }, skip: (pages.page - 1) * MAX_ITEMS_PER_PAGE, limit: MAX_ITEMS_PER_PAGE }).toArray();
+	return { ...pages, reminders };
+}
+
 export async function getUserRemindersPage(pageIndex: number, userId: string, filter?: ListFilter) {
 	const all = await getAllUserReminders(userId);
 	const matches = all.map((reminder, i) => ({ reminder, number: i + 1 }))
 		.filter(({ reminder }) => !filter || reminder.sendInOriginalChannel === (filter === 'channel'));
-	const total = matches.length;
-	const maxPages = Math.max(1, Math.ceil(total / MAX_ITEMS_PER_PAGE));
-	const page = Math.min(Math.max(1, pageIndex), maxPages);
+	const { page, maxPages, total } = getPage(pageIndex, matches.length);
 
 	const items = matches.slice((page - 1) * MAX_ITEMS_PER_PAGE, page * MAX_ITEMS_PER_PAGE);
 	return { reminders: items.map(({ reminder }) => reminder), numbers: items.map(({ number }) => number), page, maxPages, total, hidden: all.length - total };
@@ -306,10 +353,6 @@ export async function addToUserbase(id: string) {
 export async function getUserbaseSize() {
 	const userbase = await metricCollection.findOne({ _id: userbaseID });
 	return userbase?.ids.length ?? 0;
-}
-
-export async function getUserTimezone(userId: string) {
-	return (await getUserSettings(userId))?.timezone;
 }
 
 export async function getUserSettings(userId: string) {

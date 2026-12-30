@@ -26,5 +26,8 @@ export async function addRemindee(interaction: ButtonInteraction, reminderId: st
 	}
 
 	await updateLayout(interaction, renderReminderCard(updated, getCardView(interaction), userId));
-	await interaction.followUp({ content: '✅ You will be reminded of this.', flags: MessageFlags.Ephemeral });
+	const content = switchToChannel
+		? `✅ You will be reminded of this. It's sent in <#${ updated.channelId }> now instead of via DM, so everyone gets the same message.`
+		: '✅ You will be reminded of this.';
+	await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
 }
