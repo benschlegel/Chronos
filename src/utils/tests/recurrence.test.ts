@@ -4,7 +4,7 @@ import { findRecurrence, formatRecurrence, getNextOccurrence } from '../recurren
 import { parseReminder, parseRepeat, parseTimeOfDay } from '../time';
 
 const VIENNA = 'Europe/Vienna';
-// Friday, 13:00 in Vienna
+// friday, 13:00 in Vienna
 const NOW = new Date('2026-12-25T12:00:00Z');
 
 function parse(input: string, now = NOW) {
@@ -39,6 +39,9 @@ describe('parsing recurring reminders', () => {
 		['report every month starting tomorrow at 10am', 'report', 'every month', '2026-12-26T09:00'],
 		['call every friday afternoon', 'call', 'every Friday', '2026-12-25T14:00'],
 		['call every monday morning', 'call', 'every Monday', '2026-12-28T07:00'],
+		['every monday morning call', 'call', 'every Monday', '2026-12-28T07:00'],
+		['game night every friday at 8pm', 'game night', 'every Friday', '2026-12-25T19:00'],
+		['morning run every day at 7am', 'morning run', 'every day', '2026-12-26T06:00'],
 		['water plants every 2nd day at 8pm', 'water plants', 'every 2 days', '2026-12-25T19:00'],
 		['pay rent every 1st of the month', 'pay rent', 'every month', '2027-01-01T08:00'],
 		['standup every week on monday and thursday at 9am', 'standup', 'every Monday and Thursday', '2026-12-28T08:00'],
@@ -56,12 +59,10 @@ describe('parsing recurring reminders', () => {
 		['standup weekly on monday at 9am', 'standup', 'every week', '2026-12-28T08:00'],
 		['pay rent monthly on the 1st', 'pay rent', 'every month', '2027-01-01T08:00'],
 		['water plants weekly', 'water plants', 'every week', '2026-12-26T08:00'],
-		// The duration isn't the date
 		['meditate every day for 10 minutes at 7am', 'meditate for 10 minutes', 'every day', '2026-12-26T06:00'],
-		// Not an end date
 		['work every day until done', 'work until done', 'every day', '2026-12-26T08:00'],
 		['call every monday at 9am EST', 'call', 'every Monday', '2026-12-28T14:00'],
-		// Already the next day in Vienna
+		// next day in Vienna
 		['call every monday at 8pm EST', 'call', 'every Tuesday', '2026-12-29T01:00'],
 	])('%s', (input, content, recurrence, date) => {
 		expect(parse(input)).toEqual([content, recurrence, date]);
@@ -80,7 +81,6 @@ describe('parsing recurring reminders', () => {
 	test.each([
 		['x every monday until june', 'every Monday until 31 May 2027', '2026-12-28T08:00'],
 		['x every monday until the end of june', 'every Monday until 30 Jun 2027', '2026-12-28T08:00'],
-		// Today is friday
 		['x every day until friday', 'every day until 1 Jan 2027', '2026-12-26T08:00'],
 		['x every day at 9am for 2 weeks', 'every day until 8 Jan 2027', '2026-12-26T08:00'],
 		['x every day for the next three days', 'every day until 28 Dec 2026', '2026-12-26T08:00'],
@@ -92,7 +92,6 @@ describe('parsing recurring reminders', () => {
 		['x every month until the 15th of june', 'every month until 15 Jun 2027', '2026-12-26T08:00'],
 	])('%s ends', (input, recurrence, date) => {
 		expect(parse(input)).toEqual(['x', recurrence, date]);
-		// The text is used to edit reminders
 		const again = parseRepeat(recurrence, VIENNA, new Date(`${ date }Z`), NOW);
 		expect(typeof again === 'object' && formatRecurrence(again.recurrence)).toBe(recurrence);
 	});
@@ -117,7 +116,6 @@ describe('parsing recurring reminders', () => {
 		expect(parseReminder('x every year for 2 weeks', VIENNA, NOW).error).toBe('ends-early');
 	});
 
-	// Must not become a one-time reminder or lose a part of the phrase
 	test.each([
 		'x every first monday of the month at 9am', 'x every second monday of the month', 'x on the last friday of every month', 'x on the 1st and 15th of every month',
 		'x every 15th', 'x every few days', 'x every january', 'x every monday at 9 and every thursday at 10',
@@ -153,7 +151,6 @@ describe('next occurrence', () => {
 		const { reminder } = parseReminder('x every day at 2:30am', timezone, new Date(now));
 		const { anchor, ...rule } = reminder!.recurrence!;
 		expect(occurrences(rule, anchor.toISOString(), 3, timezone)).toEqual(expected);
-		// One-time reminders are moved forward as well
 		expect(parseReminder('x tomorrow at 2:30am', timezone, new Date(now)).reminder!.reminderDate).toEqual(anchor);
 	});
 

@@ -2,8 +2,17 @@ export const backgroundColor = '#212737';
 export const accentColor = '#ff6b01';
 
 export const MAX_ITEMS_PER_PAGE = 5;
-// Has to fit into the prefilled text field when editing a reminder
 export const MAX_REMINDER_LENGTH = 1000;
 export const DEFAULT_REMINDER_CONTENT = 'Reminder';
-// All receivers have to fit into a single message
 export const MAX_RECEIVERS = 50;
+export const MAX_ACTIVE_REMINDERS = 200;
+
+const WIKI_URL = 'https://chronos.bschlegel.com';
+export const wikiLinks = {
+	home: `${ WIKI_URL }/docs/`,
+	dates: `${ WIKI_URL }/docs/dates-and-times/`,
+	repeating: `${ WIKI_URL }/docs/repeating-reminders/`,
+	options: `${ WIKI_URL }/docs/using-commands/#change-a-reminder`,
+	admins: `${ WIKI_URL }/docs/server-admins/`,
+	privacy: `${ WIKI_URL }/docs/privacy/`,
+};

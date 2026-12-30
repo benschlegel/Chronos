@@ -8,16 +8,38 @@ export type ParseError = 'no-date' | 'past' | 'too-often' | 'unclear-end' | 'end
 export type ParseResult = { reminder: ParsedReminder, error?: undefined } | { reminder?: undefined, error: ParseError };
 
 const AMOUNT = '(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|half\\s+an)';
-// Belongs to the text of a recurring reminder (e.g. "meditate for 10 minutes every day")
+// e.g. "for 10 minutes"
 const DURATION_REGEX = new RegExp(`\\bfor\\s+(?:\\d+h\\d+(?:m(?:in)?)?|${ AMOUNT }\\s*(?:sec(?:ond)?|min(?:ute)?|h(?:ou)?r)s?)\\b`, 'gi');
-// e.g. "2h45", but not "at 14h30" because that's a time
+// e.g. "2h45", not "at 14h30"
 const SHORT_DURATION_REGEX = /(?<!\bat\s+)(?<![\w.,:])\d{1,3}h[0-5]?\d(?![\w:]|[.,]\d)/gi;
 const PREFIXED_SHORT_DURATION_REGEX = new RegExp(`(?<=\\b(?:in|within)\\s+)${ SHORT_DURATION_REGEX.source }`, 'gi');
-// When a recurring reminder should end (e.g. "every day for 2 weeks")
+// e.g. "for 2 weeks"
 const END_AFTER_REGEX = new RegExp(`\\bfor\\s+(?:the\\s+next\\s+)?(${ AMOUNT })\\s+(day|week|month|year)s?\\b`, 'i');
 const UNTIL_REGEX = /(?:\b(?:until|till?)|'till?)\s+(?:the\s+)?(end\s+of\s+(?:the\s+|this\s+)?)?/gi;
-// e.g. "until the end of next month"
+// e.g. "end of next month"
 const END_OF_UNIT_REGEX = /^(next\s+)?(day|week|month|year)\b/i;
+// e.g. "night", not "morning of 24 march"
+const DAY_TIME_REGEX = /^(?:morning|afternoon|evening|night)\b(?!\s+of\b)/i;
+const HAS_DAY_TIME_REGEX = /\b(?:morning|afternoon|evening|night)\b/i;
+const IN_THE_REGEX = /(?:^|\s)(?:in|during)\s+the\s*$/i;
+// e.g. "at night"
+const BEFORE_DAY_TIME_REGEX = /(?:\b(?:at|by|during|until|till?)\s+|\s{2,})$/i;
+// e.g. "book a table for 8pm"
+const BEFORE_TEXT_REGEX = /\b(?:for|until|till?|before|after|to|than|since|about|of|the|an?|and|or)\s*$/i;
+const BEFORE_TEXT_DATE_REGEX = /\b(?:from|by)\s*$/i;
+const BEFORE_TIME_REGEX = /(?:\b(?:at|by|from)|@)\s*$/i;
+const STARTS_WITH_PREPOSITION_REGEX = /^(?:at|from)\s+/i;
+// "at 6", not "at 3 shops"
+const BARE_HOUR_REGEX = /^\d{1,2}$/;
+const AFTER_BARE_HOUR_REGEX = /^\s*(?:$|[,.;!?)]|(?:with|in|for|and|at|on|to|because)\b)/i;
+// e.g. "tomorrow, call mom"
+const LEADING_PUNCTUATION_REGEX = /^(?:[,;]|[:–-](?=\s))\s*/;
+const ONLY_PUNCTUATION_REGEX = /^[\s,.;!?)]*$/;
+
+// month/day instead of day/month
+const MONTH_FIRST_TIMEZONES = /^(?:US\/|(?:EST|MST|HST|EST5EDT|CST6CDT|MST7MDT|PST8PDT|Navajo|Asia\/Manila)$|Pacific\/(?:Honolulu|Guam|Johnston|Midway|Pago_Pago|Saipan|Samoa|Wake)$|America\/(?:Adak|Anchorage|Atka|Boise|Chicago|Denver|Detroit|Fort_Wayne|Indiana|Juneau|Kentucky|Knox_IN|Los_Angeles|Louisville|Menominee|Metlakatla|New_York|Nome|North_Dakota|Phoenix|Puerto_Rico|Shiprock|Sitka|St_Thomas|Yakutat))/i;
+const DOTTED_DATE_REGEX = /(?<![\w.])\d{1,2}\.\d{1,2}\.(\d{4}|\d{2})(?!\.?\d)/g;
+const MAX_YEARS_AHEAD = 10;
 
 export const COMMON_TIMEZONES = [
 	'Europe/Vienna', 'Europe/London', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
@@ -27,14 +49,10 @@ export const COMMON_TIMEZONES = [
 const MAX_FORMATTERS = 200;
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
-/**
- * Creating a formatter is much slower than using it, and autocomplete needs several of them on every key press
- */
 function getFormatter(locale: string, options: Intl.DateTimeFormatOptions) {
 	const key = `${ locale }:${ JSON.stringify(options) }`;
 	let formatter = formatters.get(key);
 	if (!formatter) {
-		// Users can pick any timezone, don't keep all of them forever
 		if (formatters.size >= MAX_FORMATTERS) formatters.delete(formatters.keys().next().value!);
 		formatter = new Intl.DateTimeFormat(locale, options);
 		formatters.set(key, formatter);
@@ -53,9 +71,6 @@ export function isValidTimezone(timezone: string) {
 	}
 }
 
-/**
- * Searches timezones by name (e.g. "new york" -> "America/New_York")
- */
 export function searchTimezones(query: string, limit = 25) {
 	const normalized = query.trim().toLowerCase().replaceAll(' ', '_');
 	if (!normalized) return COMMON_TIMEZONES.slice(0, limit);
@@ -64,10 +79,6 @@ export function searchTimezones(query: string, limit = 25) {
 	return allTimezones.filter(timezone => timezone.toLowerCase().includes(normalized)).slice(0, limit);
 }
 
-/**
- * Returns the offset to UTC in minutes at a specific date (handles daylight saving time)
- * @param timezone name of a timezone or a fixed offset (e.g. "-05:00")
- */
 export function getTimezoneOffset(timezone: string, date: Date) {
 	const name = /^[+-]/.test(timezone) ? `GMT${ timezone }` : getFormatter('en-US', { timeZone: timezone, timeZoneName: 'longOffset' })
 		.formatToParts(date)
@@ -78,20 +89,50 @@ export function getTimezoneOffset(timezone: string, date: Date) {
 	return match[1] === '-' ? -minutes : minutes;
 }
 
-/** Formats an offset in a way that's understood by `getTimezoneOffset` (e.g. -300 -> "-05:00") */
+// e.g. -300 -> "-05:00"
 function formatOffset(offset: number) {
 	const pad = (value: number) => String(value).padStart(2, '0');
 	return `${ offset < 0 ? '-' : '+' }${ pad(Math.floor(Math.abs(offset) / 60)) }:${ pad(Math.abs(offset) % 60) }`;
 }
 
-function parseWithOffset(input: string, now: Date, offset: number) {
-	return chrono.parse(input, { instant: now, timezone: offset }, { forwardDate: true })[0];
+// day/month, but "march 24" is still a day
+function createDayFirstParser() {
+	const options = chrono.en.configuration.createCasualConfiguration();
+	const { parsers } = chrono.en.configuration.createCasualConfiguration(true);
+	options.parsers = options.parsers.map((parser, i) => 'groupNumberDay' in parser ? parsers[i] : parser);
+	return new chrono.Chrono(options);
+}
+const dayFirstParser = createDayFirstParser();
+
+function parseWithOffset(input: string, now: Date, offset: number, timezone: string) {
+	const currentYear = now.getUTCFullYear() % 100;
+	let hasDottedDate = false;
+	const text = input.replace(DOTTED_DATE_REGEX, (date: string, year: string) => {
+		// probably a version, e.g. "1.2.10"
+		if (year.length === 2 && (Number(year) < currentYear || Number(year) > currentYear + MAX_YEARS_AHEAD)) return date;
+		hasDottedDate = true;
+		return date.replaceAll('.', '/');
+	});
+	const parser = MONTH_FIRST_TIMEZONES.test(timezone) && !hasDottedDate ? chrono.en.casual : dayFirstParser;
+	return parser.parse(text, { instant: now, timezone: offset }, { forwardDate: true })[0];
 }
 
-/**
- * Adds the missing unit to short durations ("2h45" -> "2h45m"), because chrono ignores them otherwise
- * @returns the new text and a function to convert its positions back to the original text
- */
+// replaced by underscores to keep positions
+function hideDayTimes(input: string, now: Date, offset: number, timezone: string, isDate: boolean) {
+	let text = input;
+	while (HAS_DAY_TIME_REGEX.test(text)) {
+		const result = parseWithOffset(text, now, offset, timezone);
+		const [word] = DAY_TIME_REGEX.exec(result?.text ?? '') ?? [];
+		if (!word) return text;
+		const before = text.slice(0, result.index);
+		const isOnlyDate = result.text.length === text.trim().length;
+		if (isOnlyDate || (isDate && !before) || IN_THE_REGEX.test(before) || BEFORE_DAY_TIME_REGEX.test(before)) return text;
+		text = before + '_'.repeat(word.length) + text.slice(result.index + word.length);
+	}
+	return text;
+}
+
+// e.g. "2h45" -> "2h45m"
 function expandDurations(input: string, regex: RegExp) {
 	const ends = [...input.matchAll(regex)].map(match => match.index + match[0].length);
 	return {
@@ -100,32 +141,28 @@ function expandDurations(input: string, regex: RegExp) {
 	};
 }
 
-/**
- * Finds the first date in a text. Times are interpreted in the provided timezone.
- */
-function findDate(input: string, timezone: string, now: Date) {
+function findDate(input: string, timezone: string, now: Date, isDate = false) {
 	const offsetNow = getTimezoneOffset(timezone, now);
-	let { expanded, toOriginal } = expandDurations(input, PREFIXED_SHORT_DURATION_REGEX);
-	let result = parseWithOffset(expanded, now, offsetNow);
+	const visible = hideDayTimes(input, now, offsetNow, timezone, isDate);
+	let { expanded, toOriginal } = expandDurations(visible, PREFIXED_SHORT_DURATION_REGEX);
+	let result = parseWithOffset(expanded, now, offsetNow, timezone);
 	if (!result) {
-		// Without "in", it might belong to the text (e.g. "2h45 movie tomorrow at 9am"), so other dates are preferred
-		({ expanded, toOriginal } = expandDurations(input, SHORT_DURATION_REGEX));
-		if (expanded !== input) result = parseWithOffset(expanded, now, offsetNow);
+		({ expanded, toOriginal } = expandDurations(visible, SHORT_DURATION_REGEX));
+		if (expanded !== visible) result = parseWithOffset(expanded, now, offsetNow, timezone);
 	}
 	if (!result) return undefined;
 
 	let date = result.date();
 	if (Number.isNaN(date.getTime())) return undefined;
 
-	// chrono only knows today's offset, which is wrong if the clocks change before the reminder is due.
-	// Durations ("in 200 hours") don't depend on the timezone and must not be corrected.
+	// dst correction, not for durations
 	const offsetThen = getTimezoneOffset(timezone, date);
 	if (offsetThen !== offsetNow) {
-		const shifted = parseWithOffset(expanded, now, offsetNow + 60)?.date();
+		const shifted = parseWithOffset(expanded, now, offsetNow + 60, timezone)?.date();
 		const isWallClockTime = shifted?.getTime() !== date.getTime();
 		if (isWallClockTime) {
 			const corrected = new Date(date.getTime() + (offsetNow - offsetThen) * 60_000);
-			// If the clocks skip this time, use the later one (2:30 -> 3:30)
+			// skipped by dst, e.g. 2:30 -> 3:30
 			const exists = getTimezoneOffset(timezone, corrected) === offsetThen;
 			date = exists || corrected > date ? corrected : date;
 		}
@@ -136,45 +173,77 @@ function findDate(input: string, timezone: string, now: Date) {
 	const hasTime = start.isCertain('hour');
 	const hasDay = start.isCertain('day');
 	const dayTime = /\b(morning|afternoon|evening|night)\b/i.exec(result.text)?.[1].toLowerCase();
-	// chrono would use 6am, but "every morning" is later as well
 	if (dayTime === 'morning' && !hasTime) {
 		wall.hour = DAY_TIMES.morning;
 		date = fromWallTime(wall, timezone);
 	}
-	// Durations always contain the offset that was passed to chrono
 	const offset = start.isCertain('timezoneOffset') ? start.get('timezoneOffset')! : offsetNow;
 	const index = toOriginal(result.index);
+	const current = toWallTime(now, timezone);
+	const isFixed = start.isCertain('timezoneOffset') || (!hasTime && wall.hour === current.hour && wall.minute === current.minute);
 	return {
 		date,
+		isFixed,
 		index,
 		text: input.slice(index, toOriginal(result.index + result.text.length)),
 		wall,
 		hasTime,
 		hasDay,
 		hasWeekday: start.isCertain('weekday'),
-		// Hour of "afternoon", "evening"...
 		dayTime: dayTime ? DAY_TIMES[dayTime] : undefined,
-		// Only set if the text contains a timezone (e.g. "9am EST")
+		// e.g. "9am EST"
 		timezone: offset !== offsetNow ? formatOffset(offset) : undefined,
 		hasDate: hasDay || start.isCertain('weekday') || start.isCertain('month'),
 	};
 }
 
-/**
- * Parses a date without any reminder text (e.g. "tomorrow at 9am")
- */
+type FoundDate = NonNullable<ReturnType<typeof findDate>>;
+
+// e.g. "friday game night at 8pm"
+function findOtherHalf(input: string, first: FoundDate, timezone: string, now: Date) {
+	const isDay = first.hasDate && !first.hasTime;
+	if (!isDay && (first.hasDate || !first.hasTime)) return undefined;
+
+	let position = first.index + first.text.length;
+	while (position < input.length) {
+		const found = findDate(input.slice(position), timezone, now);
+		if (!found?.text) return undefined;
+		const index = position + found.index;
+		const { text } = found;
+		position = index + text.length;
+
+		const before = input.slice(0, index);
+		const after = input.slice(position);
+		const isLast = ONLY_PUNCTUATION_REGEX.test(after);
+		const time = (isDay ? text : first.text).replace(STARTS_WITH_PREPOSITION_REGEX, '');
+		let combined: string | undefined;
+		if (!isDay) {
+			const isDate = found.hasDate && !found.hasTime && isLast && !BEFORE_TEXT_REGEX.test(before) && !BEFORE_TEXT_DATE_REGEX.test(before);
+			if (isDate) combined = `${ text } at ${ time }`;
+		} else if (found.hasTime && !found.hasDate) {
+			const hasPreposition = time !== text || BEFORE_TIME_REGEX.test(before);
+			const isTime = BARE_HOUR_REGEX.test(time) ? AFTER_BARE_HOUR_REGEX.test(after) : hasPreposition || (isLast && !BEFORE_TEXT_REGEX.test(before));
+			if (isTime) combined = `${ first.text } at ${ time }`;
+		} else if (DAY_TIME_REGEX.test(text) && first.dayTime === undefined && (IN_THE_REGEX.test(before) || BEFORE_TIME_REGEX.test(before))) {
+			combined = `${ first.text } ${ text }`;
+		}
+
+		const result = combined && findDate(combined, timezone, now, true);
+		if (!result || result.index !== 0 || result.text.length !== combined!.length) continue;
+		if (!isDay && result.date <= now) continue;
+		return { ...result, part: { index, text } };
+	}
+	return undefined;
+}
+
 export function parseDate(input: string, timezone: string, now = new Date()): Date | ParseError {
-	const found = findDate(input, timezone, now);
+	const found = findDate(input, timezone, now, true);
 	if (!found) return 'no-date';
 	return found.date <= now ? 'past' : found.date;
 }
 
-/**
- * Splits a text into the date and what the reminder is about
- * (e.g. "remind me to call mom tomorrow at 9am" -> "call mom" + date).
- * Also supports recurring reminders (e.g. "standup every weekday at 9:30")
- */
-export function parseReminder(input: string, timezone: string, now = new Date()): ParseResult {
+export function parseReminder(text: string, timezone: string, now = new Date()): ParseResult {
+	const input = text.replace(/ {2,}/g, ' ');
 	if (findRecurrence(input) !== undefined) {
 		const { rest, ending } = splitEnding(input, timezone, now);
 		const phrase = findRecurrence(rest);
@@ -184,14 +253,12 @@ export function parseReminder(input: string, timezone: string, now = new Date())
 
 	const found = findDate(input, timezone, now);
 	if (!found) return { error: 'no-date' };
-	if (found.date <= now) return { error: 'past' };
-	return { reminder: { reminderContent: getContent(input, found), reminderDate: found.date } };
+	const complete = findOtherHalf(input, found, timezone, now);
+	const { date, isFixed } = complete ?? found;
+	if (date <= now) return { error: 'past' };
+	return { reminder: { reminderContent: getContent(input, complete ? [found, complete.part] : [found]), reminderDate: date, ...(!isFixed && { timezone }) } };
 }
 
-/**
- * Parses only how often something repeats, optionally including a time (e.g. "every day at 8am")
- * @param startDate keeps its time if the text doesn't contain one, and is the earliest day otherwise
- */
 export function parseRepeat(input: string, timezone: string, startDate: Date, now = new Date()): { reminderDate: Date, recurrence: Recurrence } | ParseError {
 	const { rest, ending } = splitEnding(input, timezone, now);
 	const phrase = findRecurrence(rest);
@@ -209,7 +276,6 @@ export function parseRepeat(input: string, timezone: string, startDate: Date, no
 	const defaultTime = phrase.defaultTime ?? { hour: wall.hour, minute: wall.minute };
 	const { reminder, error } = parseRecurringReminder({ ...phrase, defaultTime }, timezone, after, ending);
 	if (error !== undefined) return error;
-	// There was something else in the text
 	if (!reminder.recurrence || reminder.reminderContent !== DEFAULT_REMINDER_CONTENT) return 'unclear-repeat';
 	return { reminderDate: reminder.reminderDate, recurrence: reminder.recurrence };
 }
@@ -218,18 +284,15 @@ type Ending = {
 	until?: Date,
 	// e.g. "for 2 weeks"
 	length?: { amount: number, unit: RecurrenceUnit },
-	// Time of the end date, which might be the time of the reminder instead ("every day until june 5 at 9am")
 	time?: { hour: number, minute: number },
-	// Only a time ("until 5pm"), which isn't an end date for daily reminders
+	// e.g. "until 5pm"
 	isTimeOnly?: boolean,
 };
 
 const LAST_MOMENT = 59_999;
 const endOfDay = (wall: WallTime, timezone: string) => new Date(fromWallTime({ ...wall, hour: 23, minute: 59 }, timezone).getTime() + LAST_MOMENT);
 
-/**
- * Finds out when a recurring reminder should end (e.g. "until june" or "for 2 weeks") and removes it from the text
- */
+// "until june" excludes june
 function splitEnding(input: string, timezone: string, now: Date): { rest: string, ending?: Ending } {
 	const remove = (index: number, length: number) => `${ input.slice(0, index) } ${ input.slice(index + length) }`;
 
@@ -248,9 +311,6 @@ function splitEnding(input: string, timezone: string, now: Date): { rest: string
 	return { rest: input };
 }
 
-/**
- * @param isEndOf whether the text comes after "end of", so "june" includes the whole month
- */
 function findEndDate(text: string, isEndOf: boolean, timezone: string, now: Date): { length: number, ending: Ending } | undefined {
 	const today = toWallTime(now, timezone);
 	const unit = isEndOf && END_OF_UNIT_REGEX.exec(text);
@@ -259,7 +319,7 @@ function findEndDate(text: string, isEndOf: boolean, timezone: string, now: Date
 		const weekday = new Date(Date.UTC(today.year, today.month, today.day)).getUTCDay();
 		const last = {
 			day: { ...today, day: today.day + offset },
-			// Weeks end on sunday
+			// weeks end on sunday
 			week: { ...today, day: today.day + (7 - weekday) % 7 + offset * 7 },
 			month: { ...today, month: today.month + 1 + offset, day: 0 },
 			year: { ...today, year: today.year + 1 + offset, month: 0, day: 0 },
@@ -270,7 +330,7 @@ function findEndDate(text: string, isEndOf: boolean, timezone: string, now: Date
 	const year = /^20\d\d\b/.exec(text);
 	if (year) return { length: 4, ending: { until: endOfDay({ ...today, year: Number(year[0]) + (isEndOf ? 1 : 0), month: 0, day: 0 }, timezone) } };
 
-	const found = findDate(text, timezone, now);
+	const found = findDate(text, timezone, now, true);
 	if (found?.index !== 0) return undefined;
 	const { wall, hasDay, hasWeekday, hasDate, hasTime } = found;
 	const { length } = found.text;
@@ -278,11 +338,10 @@ function findEndDate(text: string, isEndOf: boolean, timezone: string, now: Date
 
 	const last = { ...wall };
 	if (!hasDay && !hasWeekday) {
-		// "until june" doesn't include june
 		if (isEndOf) last.month++;
 		last.day = 0;
 	} else if (!hasDay && wall.year === today.year && wall.month === today.month && wall.day === today.day) {
-		// "until friday" is next week if it's already friday
+		// next week if today is friday
 		last.day += 7;
 	}
 	return {
@@ -298,7 +357,6 @@ function addEnding(recurrence: Recurrence, ending?: Ending): Recurrence | ParseE
 	if (ending.isTimeOnly && !isWithinDay) return 'unclear-end';
 
 	let { until } = ending;
-	// Reminders that are due once a day include the whole last day
 	if (until && ending.time && isWithinDay) {
 		until = fromWallTime({ ...toWallTime(until, timezone), ...ending.time }, timezone);
 	}
@@ -310,7 +368,7 @@ function addEnding(recurrence: Recurrence, ending?: Ending): Recurrence | ParseE
 		if (lengthUnit === 'week') end.day += amount * 7;
 		if (lengthUnit === 'month') end.month += amount;
 		if (lengthUnit === 'year') end.year += amount;
-		// The first day counts as well, "for 2 days" is today and tomorrow
+		// first day included
 		until = isWithinDay ? new Date(fromWallTime(end, timezone).getTime() - 1) : endOfDay({ ...end, day: end.day - 1 }, timezone);
 	}
 
@@ -319,15 +377,15 @@ function addEnding(recurrence: Recurrence, ending?: Ending): Recurrence | ParseE
 }
 
 function parseRecurringReminder(phrase: RecurrencePhrase, timezone: string, now: Date, ending?: Ending): ParseResult {
-	// The length has to stay the same, because the position of the date is used to remove it from the text
+	// same length to keep positions
 	const found = findDate(phrase.rest.replace(DURATION_REGEX, text => '_'.repeat(text.length)), timezone, now);
 	const writtenTimezone = found?.timezone ?? timezone;
 	if (ending?.time && !found?.hasTime) phrase = { ...phrase, defaultTime: ending.time };
 	const reminderDate = getFirstOccurrence(phrase, found, writtenTimezone, now);
 	if (reminderDate <= now) return { error: 'past' };
-	const recurrence: Recurrence = { ...convertDays(phrase.rule, writtenTimezone, timezone, reminderDate), anchor: reminderDate, timezone };
+	const recurrence: Recurrence = { ...convertDays(phrase.rule, writtenTimezone, timezone, reminderDate), anchor: reminderDate, timezone, ...(found?.hasTime && found.isFixed && { isFixed: true }) };
 
-	// Remember the actual time if the clocks skip it on the first day, otherwise all others would be off as well
+	// intended time if skipped by dst
 	if (writtenTimezone === timezone && phrase.rule.unit !== 'minute' && phrase.rule.unit !== 'hour') {
 		const time = getRecurrenceTime(phrase, found);
 		const first = toWallTime(reminderDate, timezone);
@@ -335,25 +393,27 @@ function parseRecurringReminder(phrase: RecurrencePhrase, timezone: string, now:
 	}
 	const limited = addEnding(recurrence, ending);
 	if (typeof limited === 'string') return { error: limited };
-	return { reminder: { reminderContent: getContent(phrase.rest, found), reminderDate, recurrence: limited } };
+	return { reminder: { reminderContent: getContent(phrase.rest, found && [found]), reminderDate, recurrence: limited } };
 }
 
-/**
- * Returns what's left of a text without the date
- */
-function getContent(input: string, date?: { index: number, text: string }) {
+function getContent(input: string, dates: { index: number, text: string }[] = []) {
 	const parts = [input];
-	if (date) {
-		// Remove words that belong to the date (e.g. "meeting on 3/4"), but keep "turn the light on tomorrow"
+	for (const date of dates.toReversed()) {
+		// keeps "turn the light on tomorrow"
 		const preposition = /^(\d|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(date.text)
-			? /(^|\s)(on|at|by|from|until|starting|beginning)\s*$/i
-			: /(^|\s)(at|by|from|until|starting|beginning)\s*$/i;
-		parts.splice(0, 1, input.slice(0, date.index).replace(preposition, ''), input.slice(date.index + date.text.length));
+			? /(^|\s)(on|at|by|from|until|starting|beginning|@)\s*$/i
+			: DAY_TIME_REGEX.test(date.text) ? /(^|\s)(at|by|(in|during)\s+the)\s*$/i : /(^|\s)(at|by|from|until|starting|beginning)\s*$/i;
+		const [text] = parts;
+		parts.splice(0, 1, text.slice(0, date.index).replace(preposition, ''), text.slice(date.index + date.text.length));
 	}
 	const content = parts
 		.map(part => part.trim())
-		.filter(Boolean)
-		.join(' ')
+		.reduce((text, part, i) => {
+			if (!text) return i > 0 ? part.replace(LEADING_PUNCTUATION_REGEX, '') : part;
+			// date was in brackets
+			if (text.endsWith('(') && part.startsWith(')')) return `${ text.slice(0, -1) }${ part.slice(1) }`.trim();
+			return /^[,.;!?)]/.test(part) ? text + part : `${ text } ${ part }`.trim();
+		}, '')
 		.replace(/ {2,}/g, ' ')
 		.replace(/^remind me\b\s*/i, '')
 		.replace(/^(to|that|about)\s+/i, '')
@@ -361,14 +421,20 @@ function getContent(input: string, date?: { index: number, text: string }) {
 	return truncate(content, MAX_REMINDER_LENGTH) || DEFAULT_REMINDER_CONTENT;
 }
 
-/**
- * Formats a date for places that can't use discord timestamps (e.g. autocomplete, text inputs).
- * The result can be parsed again using `parseDate`.
- */
 export function formatInTimezone(date: Date, timezone: string) {
 	return getFormatter('en-GB', {
 		timeZone: timezone, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 	}).format(date);
+}
+
+export function formatTimeUntil(date: Date, now = new Date()) {
+	const seconds = Math.max(0, Math.round((date.getTime() - now.getTime()) / 1000));
+	const minutes = Math.round(seconds / 60);
+	const parts: [number, string][] = seconds < 60
+		? [[seconds, 'second']]
+		: [[Math.floor(minutes / 1440), 'day'], [Math.floor(minutes / 60) % 24, 'hour'], [minutes % 60, 'minute']];
+	const text = parts.filter(([amount]) => amount > 0).map(([amount, unit]) => `${ amount } ${ unit }${ amount === 1 ? '' : 's' }`).join(' ');
+	return text ? `in ${ text }` : 'now';
 }
 
 export function formatDay(date: Date, timezone: string) {
@@ -379,9 +445,6 @@ export function formatClock(date: Date, timezone: string) {
 	return getFormatter('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
 }
 
-/**
- * Parses a time without a date (e.g. "8am")
- */
 export function parseTimeOfDay(input: string) {
 	const text = input.trim();
 	// chrono ignores plain numbers
