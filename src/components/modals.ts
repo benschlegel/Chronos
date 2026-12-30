@@ -11,6 +11,8 @@ export const whenInputId = 'when';
 export const contentInputId = 'content';
 export const repeatInputId = 'repeat';
 export const feedbackInputId = 'feedback';
+export const timezoneInputId = 'timezone';
+export const summaryInputId = 'summary';
 export const MIN_FEEDBACK_LENGTH = 5;
 export const MAX_FEEDBACK_LENGTH = 1000;
 export const presetInputIds = ['first', 'second', 'third'] as const;
@@ -36,12 +38,15 @@ function contentInput(value: string) {
 	return new LabelBuilder().setLabel('What?').setTextInputComponent(input);
 }
 
+// longest possible text is about 180, with 7 days, 10 times and an end
+const MAX_REPEAT_LENGTH = 250;
+
 function repeatInput(recurrence?: Recurrence) {
 	const input = new TextInputBuilder()
 		.setCustomId(repeatInputId)
 		.setStyle(TextInputStyle.Short)
 		.setPlaceholder('every weekday')
-		.setMaxLength(100)
+		.setMaxLength(MAX_REPEAT_LENGTH)
 		.setRequired(false);
 	if (recurrence) input.setValue(formatRecurrence(recurrence));
 	return new LabelBuilder().setLabel('Repeat?').setDescription('e.g. "every monday" or "every day until june", leave empty to not repeat').setTextInputComponent(input);
@@ -51,9 +56,9 @@ function modal(customId: ModalCustomID, args: string[], title: string) {
 	return new ModalBuilder().setCustomId([customId, ...args].join(':')).setTitle(title);
 }
 
-export function editReminderModal(reminder: CreateReminder, timezone: string) {
+export function editReminderModal(reminder: CreateReminder, timezone: string, is12Hour: boolean) {
 	return modal('edit-reminder-modal', [reminder._id], 'Edit reminder')
-		.addLabelComponents(contentInput(reminder.reminderContent), whenInput(timezone, formatInTimezone(reminder.reminderDate, timezone)), repeatInput(reminder.recurrence));
+		.addLabelComponents(contentInput(reminder.reminderContent), whenInput(timezone, formatInTimezone(reminder.reminderDate, timezone, is12Hour)), repeatInput(reminder.recurrence));
 }
 
 export function snoozeModal(reminderId: string, timezone: string) {
@@ -72,6 +77,21 @@ export function snoozePresetsModal(presets: string[]) {
 		const label = new LabelBuilder().setLabel(`Button ${ i + 1 }`).setTextInputComponent(input);
 		return i === 0 ? label.setDescription('Leave everything empty to go back to the defaults') : label;
 	}));
+}
+
+export function timezoneModal() {
+	const input = new TextInputBuilder().setCustomId(timezoneInputId).setStyle(TextInputStyle.Short).setPlaceholder('Vienna').setMaxLength(50).setRequired(true);
+	return modal('timezone-modal', [], 'Change timezone').addLabelComponents(
+		new LabelBuilder().setLabel('Where are you?').setDescription('A city, country or abbreviation, e.g. "Austin", "Germany" or "EST"').setTextInputComponent(input),
+	);
+}
+
+export function summaryModal(time?: string) {
+	const input = new TextInputBuilder().setCustomId(summaryInputId).setStyle(TextInputStyle.Short).setPlaceholder('8am').setMaxLength(20).setRequired(false);
+	if (time) input.setValue(time);
+	return modal('summary-modal', [], 'Daily summary').addLabelComponents(
+		new LabelBuilder().setLabel('When should it be sent?').setDescription('e.g. "7:30" or "8am", leave empty to turn it off').setTextInputComponent(input),
+	);
 }
 
 export function feedbackModal() {

@@ -1,5 +1,7 @@
 import { ChatInputCommandInteraction, MessageFlags, ModalSubmitInteraction, SlashCommandBuilder } from 'discord.js';
 import { presetInputIds, snoozePresetsModal } from '../components/modals';
+import { updateLayout } from '../components/layout';
+import { renderSettings } from '../components/settings';
 import { SlashCommand } from '../types';
 import { updateUserSettings } from '../utils/databaseAcces';
 import { logInfo } from '../utils/logHelpers';
@@ -39,6 +41,10 @@ export async function submitSnoozePresets(interaction: ModalSubmitInteraction) {
 
 	const isDefault = presets.length === 0 || presets.join() === DEFAULT_SNOOZE_PRESETS.map(({ label }) => label).join();
 	await updateUserSettings(userId, { snoozePresets: isDefault ? [] : presets });
+	if (interaction.isFromMessage()) {
+		await updateLayout(interaction, await renderSettings(userId));
+		return;
+	}
 	const labels = isDefault ? DEFAULT_SNOOZE_PRESETS.map(({ label }) => label) : presets;
 	await interaction.reply({
 		content: `✅ Your snooze buttons: ${ labels.map(label => `**${ label }**`).join(' · ') }\n-# Used for new reminder messages that are only for you.`,

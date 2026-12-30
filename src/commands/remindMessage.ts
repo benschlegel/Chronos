@@ -5,6 +5,7 @@ import { renderReminderCard } from '../components/reminderCard';
 import { welcomeUser } from '../components/welcome';
 import { promNumRequests } from '../monitoring/prometheus';
 import { MessageCommand } from '../types';
+import { getUserSettings } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
 import { canReachViaDM, getTargetChannel, isExternal, unreachableText } from '../utils/location';
 import { logInfo } from '../utils/logHelpers';
@@ -22,7 +23,7 @@ const command: MessageCommand = {
 	async execute(interaction: MessageContextMenuCommandInteraction) {
 		const message = interaction.targetMessage;
 		const { timezone } = await resolveTimezone(interaction.user.id);
-		const content = message.cleanContent || message.content || `Message from ${ message.author.displayName }`;
+		const content = message.cleanContent || message.content || `${ message.attachments.first()?.name ?? 'Message' } from ${ message.author.displayName }`;
 		await interaction.showModal(remindMessageModal(interaction.channelId, message.id, content, timezone));
 	},
 };
@@ -63,6 +64,8 @@ export async function submitRemindMessage(interaction: ModalSubmitInteraction, [
 		isPrivate: true,
 		messageUrl: interaction.guildId ? messageLink(channelId, messageId, interaction.guildId) : messageLink(channelId, messageId),
 	};
+
+	if ((await getUserSettings(userId))?.isUntilDoneByDefault) reminder.untilDone = true;
 
 	await saveAndConfirm(reminder, () => interaction.reply(asPrivate(renderReminderCard(reminder, 'private', userId, timezoneHint))));
 	await welcomeUser(userId, timezoneHint, welcome => interaction.followUp(asPrivate(welcome)));

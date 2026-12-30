@@ -3,6 +3,7 @@ import { ButtonCustomID } from '../types';
 import { wikiLinks } from '../utils/constants';
 import { CreateReminder, ListFilter } from '../utils/DBTypes';
 import { SnoozePreset } from '../utils/snooze';
+import type { EditableSetting, SettingToggle } from './settings';
 
 function button(customId: ButtonCustomID, args: (string | number)[], style = ButtonStyle.Secondary) {
 	return new ButtonBuilder().setCustomId([customId, ...args].join(':')).setStyle(style);
@@ -19,6 +20,8 @@ export const optionsButton = (id: string, isExpanded: boolean) => button('card-o
 export const restoreButton = (id: string) => button('restore-reminder', [id]).setEmoji('↩️').setLabel('Undo');
 export const cancelButton = (id: string, label: string) => button('cancel-reminder', [id], ButtonStyle.Danger).setLabel(`✕ ${ label }`);
 export const moderateButton = (id: string, cardId?: string) => button('moderate-reminder', cardId ? [id, cardId] : [id], ButtonStyle.Danger).setLabel('✕ Cancel for everyone');
+export const offerModerationButton = (id: string) => button('offer-moderation', [id]).setLabel('Cancel…');
+export const serverPageButton = (page: number, key: 'previous' | 'next' | 'refresh') => button('server-page', [page, key]);
 export const toggleDeliveryButton = (id: string, sendInOriginalChannel: boolean) => button('toggle-delivery', [id])
 	.setEmoji(sendInOriginalChannel ? '✉️' : '📢')
 	.setLabel(sendInOriginalChannel ? 'Send as DM instead' : 'Send in channel instead');
@@ -33,6 +36,10 @@ export const listPageButton = (page: number, key: 'previous' | 'next' | 'refresh
 export const openReminderButton = (id: string) => button('open-reminder', [id]).setLabel('Open');
 export const recentListButton = (label = 'Recently done') => button('list-recent', []).setEmoji('🕘').setLabel(label);
 export const openRecentButton = (id: string) => button('open-recent', [id]).setLabel('Open');
+
+export const settingsButton = (label = 'All settings') => button('open-settings', []).setEmoji('⚙️').setLabel(label);
+export const editSettingButton = (setting: EditableSetting) => button('edit-setting', [setting]).setLabel('Change');
+export const toggleSettingButton = (key: SettingToggle, isOn: boolean) => button('toggle-setting', [key, isOn ? 'off' : 'on'], isOn ? ButtonStyle.Success : ButtonStyle.Secondary).setLabel(isOn ? 'On' : 'Off');
 
 export const openListButton = () => button('open-list', []).setEmoji('📚').setLabel('All reminders');
 export const disableSummaryButton = () => button('disable-summary', []).setEmoji('🔕').setLabel('Turn off');
@@ -51,9 +58,11 @@ export function snoozeButtons(id: string, presets: SnoozePreset[]) {
 	];
 }
 
+export const manageButton = (id: string, label: string) => button('manage-reminder', [id]).setLabel(label);
+
 export function deliveredReminderRows({ _id, recurrence, untilDone }: CreateReminder, presets?: SnoozePreset[]) {
 	const done = button('delete-reminder', untilDone ? [_id, 'until-done'] : [_id], ButtonStyle.Success).setLabel('✓ Done');
-	const manage = recurrence ? [button('manage-reminder', [_id]).setEmoji('🔁').setLabel('Edit or stop repeating')] : [];
+	const manage = recurrence ? [manageButton(_id, 'Edit or stop repeating').setEmoji('🔁')] : [];
 	if (!presets) return [buttonRow(done, button('snooze-menu', [_id]).setEmoji('💤').setLabel('Snooze'), ...manage)];
 
 	const [first, ...others] = snoozeButtons(_id, presets);

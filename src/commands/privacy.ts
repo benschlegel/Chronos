@@ -18,6 +18,7 @@ async function renderPrivacy(userId: string) {
 		settings?.timezone && `🌍 Your timezone, ${ settings.timezone }`,
 		settings?.snoozePresets?.length && `💤 Your snooze buttons, ${ settings.snoozePresets.map(preset => `\`${ preset }\``).join(', ') }`,
 		settings?.summary && '🗞️ When to send your daily summary',
+		(settings?.is12Hour !== undefined || settings?.isPrivateByDefault !== undefined || settings?.isUntilDoneByDefault !== undefined) && '⚙️ What you chose in `/settings`',
 		feedback > 0 && `💌 ${ plural(feedback, 'message') } you sent as feedback`,
 		'👤 Your user ID, but not your name or email address',
 	].filter(Boolean);

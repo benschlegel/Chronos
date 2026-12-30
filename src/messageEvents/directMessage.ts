@@ -3,6 +3,7 @@ import { renderHelp } from '../components/help';
 import { renderReminderCard } from '../components/reminderCard';
 import { welcomeUser } from '../components/welcome';
 import { promNumRequests } from '../monitoring/prometheus';
+import { getUserSettings } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
 import { logInfo } from '../utils/logHelpers';
 import { hasTooManyReminders, renderParseError, resolveTimezone, saveAndConfirm, tooManyText } from '../utils/reminders';
@@ -37,6 +38,7 @@ export async function handleDM(message: Message) {
 		sendInOriginalChannel: false,
 		isComplete: false,
 	};
+	if ((await getUserSettings(userId))?.isUntilDoneByDefault) reminder.untilDone = true;
 	await saveAndConfirm(reminder, () => message.reply(renderReminderCard(reminder, 'dm', userId, timezoneHint)));
 	await welcomeUser(userId, timezoneHint, welcome => message.reply(welcome));
 }

@@ -1,6 +1,6 @@
 import { AutocompleteInteraction, ButtonInteraction, ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder, StringSelectMenuInteraction, TimestampStyles, time } from 'discord.js';
-import { buttonRow, moveRemindersButton, openListButton } from '../components/buttons';
-import { asPrivate, createContainer, LayoutMessage, layoutMessage, noticeMessage, textBlock, updateLayout } from '../components/layout';
+import { buttonRow, moveRemindersButton, openListButton, settingsButton } from '../components/buttons';
+import { asPrivate, createContainer, LayoutMessage, layoutMessage, textBlock, updateLayout } from '../components/layout';
 import { SlashCommand } from '../types';
 import { getUserSettings, moveReminders, updateUserSettings } from '../utils/databaseAcces';
 import { truncate } from '../utils/functions';
@@ -8,11 +8,14 @@ import { logInfo } from '../utils/logHelpers';
 import { findMovableReminders } from '../utils/moveReminders';
 import { resolveTimezone } from '../utils/reminders';
 import { getNextSummaryDate } from '../utils/summary';
-import { formatClock, isValidTimezone, searchTimezones } from '../utils/time';
+import { formatClock } from '../utils/time';
+import { findTimezone, searchTimezones } from '../utils/timezones';
 import { userCommandContexts, userCommandInstalls } from './contexts';
 
 const optionTimezone = 'timezone';
 const MAX_LISTED = 5;
+
+export const unknownTimezoneText = '❌ I don\'t know this place. Try a larger city close to you, your country, or an abbreviation like `EST`.';
 
 const command: SlashCommand = {
 	command: new SlashCommandBuilder()
@@ -23,14 +26,15 @@ const command: SlashCommand = {
 		.addStringOption(option =>
 			option
 				.setName(optionTimezone)
-				.setDescription('Search for a city close to you (e.g. "vienna")')
+				.setDescription('Search for a city, country or abbreviation (e.g. "vienna" or "EST")')
 				.setAutocomplete(true)
 				.setRequired(false)),
 
 	async autocomplete(interaction: AutocompleteInteraction) {
 		const now = new Date();
+		const { is12Hour } = await resolveTimezone(interaction.user.id);
 		await interaction.respond(searchTimezones(interaction.options.getFocused())
-			.map(timezone => ({ name: `${ timezone.replaceAll('_', ' ') } (${ formatClock(now, timezone) })`, value: timezone })));
+			.map(timezone => ({ name: `${ timezone.replaceAll('_', ' ') } (${ formatClock(now, timezone, is12Hour) })`, value: timezone })));
 	},
 
 	async execute(interaction: ChatInputCommandInteraction) {
@@ -40,15 +44,14 @@ const command: SlashCommand = {
 
 		const input = interaction.options.getString(optionTimezone);
 		if (!input) {
-			const { timezone } = await resolveTimezone(userId);
-			await reply(`🌍 Your timezone is **${ timezone }**, where it's ${ formatClock(new Date(), timezone) }. Use \`/timezone\` with a city to change it.`);
+			const { timezone, is12Hour } = await resolveTimezone(userId);
+			await reply(`🌍 Your timezone is **${ timezone }**, where it's ${ formatClock(new Date(), timezone, is12Hour) }. Use \`/timezone\` with a city to change it.`);
 			return;
 		}
 
-		const matches = searchTimezones(input);
-		const timezone = isValidTimezone(input) ? input : matches.length === 1 ? matches[0] : undefined;
+		const timezone = findTimezone(input);
 		if (!timezone) {
-			await reply('❌ I don\'t know this timezone, please pick one of the suggestions while typing.');
+			await reply(searchTimezones(input).length > 0 ? '🌍 There are several timezones like this, please pick one of the suggestions while typing.' : unknownTimezoneText);
 			return;
 		}
 
@@ -58,15 +61,16 @@ const command: SlashCommand = {
 
 export default command;
 
-async function changeTimezone(userId: string, timezone: string): Promise<LayoutMessage> {
+export async function changeTimezone(userId: string, timezone: string): Promise<LayoutMessage> {
 	const summary = (await getUserSettings(userId))?.summary;
 	await updateUserSettings(userId, {
 		timezone,
 		...(summary && { summary: { ...summary, nextAt: getNextSummaryDate(summary.hour, summary.minute, timezone) } }),
 	});
-	const text = `✅ Your timezone is now **${ timezone }**, where it's ${ formatClock(new Date(), timezone) }.`;
+	const { is12Hour } = await resolveTimezone(userId);
+	const text = `✅ Your timezone is now **${ timezone }**, where it's ${ formatClock(new Date(), timezone, is12Hour) }.`;
 	const movable = await findMovableReminders(userId, timezone);
-	if (movable.length === 0) return noticeMessage(`${ text } Existing reminders stay as they are.`);
+	if (movable.length === 0) return layoutMessage(createContainer().addTextDisplayComponents(textBlock(`${ text } Existing reminders stay as they are.`)), [buttonRow(settingsButton())]);
 
 	const [{ reminder, changes }] = movable;
 	const example = `**${ truncate(reminder.reminderContent.replace(/\s+/g, ' '), 100) }** would change from ${ time(reminder.reminderDate, TimestampStyles.ShortDateTime) } to ${ time(changes.reminderDate, TimestampStyles.ShortDateTime) }`;
@@ -74,7 +78,7 @@ async function changeTimezone(userId: string, timezone: string): Promise<LayoutM
 		text,
 		'Existing reminders stay as they are, unless you move them to the same clock time in your new timezone.',
 		`-# ${ example }${ movable.length > 1 ? `, and ${ movable.length - 1 } more` : '' }`,
-	].join('\n'))), [buttonRow(moveRemindersButton(movable.length))]);
+	].join('\n'))), [buttonRow(moveRemindersButton(movable.length), settingsButton())]);
 }
 
 export async function moveExistingReminders(interaction: ButtonInteraction) {

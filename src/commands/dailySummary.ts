@@ -3,12 +3,15 @@ import { SlashCommand } from '../types';
 import { disableSummary, updateUserSettings } from '../utils/databaseAcces';
 import { canReachViaDM, unreachableText } from '../utils/location';
 import { logInfo } from '../utils/logHelpers';
+import { TimeOfDay } from '../utils/recurrence';
 import { resolveTimezone } from '../utils/reminders';
 import { getNextSummaryDate, renderSummary } from '../utils/summary';
 import { parseTimeOfDay } from '../utils/time';
 import { userCommandContexts, userCommandInstalls } from './contexts';
 
 const optionTime = 'time';
+
+export const invalidTimeText = '🤔 I don\'t understand this time. Try something like `7:30` or `8am`.';
 
 const command: SlashCommand = {
 	command: new SlashCommandBuilder()
@@ -49,18 +52,23 @@ const command: SlashCommand = {
 			await interaction.reply({ content, flags: MessageFlags.Ephemeral });
 		};
 		const timeOfDay = parseTimeOfDay(interaction.options.getString(optionTime) ?? '8:00');
-		if (!timeOfDay) return reply('🤔 I don\'t understand this time. Try something like `7:30` or `8am`.');
+		if (!timeOfDay) return reply(invalidTimeText);
 		if (!await canReachViaDM(interaction.client, userId)) return reply(unreachableText);
 
-		const { timezone, timezoneHint } = await resolveTimezone(userId);
-		const nextAt = getNextSummaryDate(timeOfDay.hour, timeOfDay.minute, timezone);
-		await updateUserSettings(userId, { summary: { ...timeOfDay, nextAt } });
+		const { nextAt, timezoneHint } = await enableSummary(userId, timeOfDay);
 		const hint = timezoneHint ? `\n-# Using ${ timezoneHint } time. Wrong? Use \`/timezone\`` : '';
 		return reply(`✅ You'll get a summary every day at ${ time(nextAt, TimestampStyles.ShortTime) }, unless there's nothing coming up.${ hint }`);
 	},
 };
 
 export default command;
+
+export async function enableSummary(userId: string, timeOfDay: TimeOfDay) {
+	const { timezone, timezoneHint } = await resolveTimezone(userId);
+	const nextAt = getNextSummaryDate(timeOfDay.hour, timeOfDay.minute, timezone);
+	await updateUserSettings(userId, { summary: { ...timeOfDay, nextAt } });
+	return { nextAt, timezoneHint };
+}
 
 async function replyDisabled(interaction: ChatInputCommandInteraction | ButtonInteraction) {
 	const wasEnabled = await disableSummary(interaction.user.id);

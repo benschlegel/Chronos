@@ -1,24 +1,19 @@
-import { ActionRowBuilder, StringSelectMenuBuilder } from 'discord.js';
-import { SelectCustomID } from '../types';
 import { getUserSettings, updateUserSettings } from '../utils/databaseAcces';
 import { stringify } from '../utils/functions';
 import { logWarn } from '../utils/logHelpers';
-import { COMMON_TIMEZONES, formatClock } from '../utils/time';
+import { formatClock, is12HourByDefault } from '../utils/time';
+import { COMMON_TIMEZONES } from '../utils/timezones';
 import { buttonRow, wikiButton } from './buttons';
 import { createContainer, LayoutMessage, layoutMessage, textBlock } from './layout';
+import { timezoneSelect } from './settings';
 
 function renderWelcome(timezone: string) {
-	const now = new Date();
-	const customId: SelectCustomID = 'select-timezone';
-	const select = new StringSelectMenuBuilder()
-		.setCustomId(customId)
-		.setPlaceholder('Choose your timezone…')
-		.addOptions(COMMON_TIMEZONES.map(name => ({ label: name.replaceAll('_', ' '), description: `It's ${ formatClock(now, name) } there`, value: name })));
+	const is12Hour = is12HourByDefault(timezone);
 	return layoutMessage(createContainer().addTextDisplayComponents(textBlock([
 		'### 👋 Welcome to Chronos!',
-		`I'm using **${ timezone }** time, where it's ${ formatClock(now, timezone) }. If that's wrong, choose yours below or search for a city with \`/timezone\`. Your reminder can be moved along with it.`,
+		`I'm using **${ timezone }** time, where it's ${ formatClock(new Date(), timezone, is12Hour) }. If that's wrong, choose yours below or search for a city with \`/timezone\`. Your reminder can be moved along with it.`,
 		'-# See everything I can do with `/help`, or in the wiki.',
-	].join('\n'))), [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select), buttonRow(wikiButton('home', 'Open the wiki'))]);
+	].join('\n'))), [timezoneSelect(COMMON_TIMEZONES, is12Hour), buttonRow(wikiButton('home', 'Open the wiki'))]);
 }
 
 export async function welcomeUser(userId: string, timezoneHint: string | undefined, send: (message: LayoutMessage) => Promise<unknown>) {

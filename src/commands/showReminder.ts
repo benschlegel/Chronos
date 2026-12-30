@@ -13,11 +13,11 @@ import { userCommandContexts, userCommandInstalls } from './contexts';
 
 const optionReminder = 'reminder';
 
-function searchReminders(reminders: CreateReminder[], query: string, timezone: string) {
+function searchReminders(reminders: CreateReminder[], query: string, timezone: string, is12Hour: boolean) {
 	const text = query.trim().toLowerCase();
 	return reminders
 		.map((reminder, i) => ({
-			name: truncate(`${ i + 1 }. ${ formatInTimezone(reminder.reminderDate, timezone) } → ${ reminder.reminderContent }`, 100),
+			name: truncate(`${ i + 1 }. ${ formatInTimezone(reminder.reminderDate, timezone, is12Hour) } → ${ reminder.reminderContent }`, 100),
 			value: reminder._id,
 			reminder,
 		}))
@@ -38,8 +38,8 @@ const command: SlashCommand = {
 				.setRequired(true)),
 
 	async autocomplete(interaction: AutocompleteInteraction) {
-		const [{ timezone }, reminders] = await Promise.all([resolveTimezone(interaction.user.id), getAllUserReminders(interaction.user.id)]);
-		const matches = searchReminders(reminders, interaction.options.getFocused(), timezone);
+		const [{ timezone, is12Hour }, reminders] = await Promise.all([resolveTimezone(interaction.user.id), getAllUserReminders(interaction.user.id)]);
+		const matches = searchReminders(reminders, interaction.options.getFocused(), timezone, is12Hour);
 		await interaction.respond(matches.slice(0, 25).map(({ name, value }) => ({ name, value })));
 	},
 
@@ -50,9 +50,9 @@ const command: SlashCommand = {
 		logInfo(`command="/show-reminder" userId="${ userId }"`);
 
 		const input = interaction.options.getString(optionReminder, true).trim();
-		const [{ timezone }, reminders] = await Promise.all([resolveTimezone(userId), getAllUserReminders(userId)]);
+		const [{ timezone, is12Hour }, reminders] = await Promise.all([resolveTimezone(userId), getAllUserReminders(userId)]);
 		const reminder = reminders.find(({ _id }) => _id === input)
-			?? (/^\d+$/.test(input) ? reminders[Number(input) - 1] : searchReminders(reminders, input, timezone)[0]?.reminder);
+			?? (/^\d+$/.test(input) ? reminders[Number(input) - 1] : searchReminders(reminders, input, timezone, is12Hour)[0]?.reminder);
 		if (!reminder) {
 			await interaction.reply({ content: '❌ Couldn\'t find this reminder, use `/list-reminders` to see all of them.', flags: MessageFlags.Ephemeral });
 			return;
