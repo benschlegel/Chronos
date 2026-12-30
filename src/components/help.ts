@@ -32,7 +32,7 @@ export function renderHelp(client: Client) {
 			`${ command('daily-summary enable') } – what's coming up, every day via DM`,
 		],
 		[
-			'### ⚙️ Make it yours',
+			'### ⚙️ Customize',
 			`${ command('settings') } – everything in one place`,
 			`${ command('timezone') } – so 9am is *your* 9am`,
 			`${ command('snooze-presets') } – your own snooze buttons`,
@@ -41,7 +41,7 @@ export function renderHelp(client: Client) {
 		],
 	];
 
-	const container = createContainer().addTextDisplayComponents(textBlock(`## 👋 Hi, I'm Chronos\nSet easy and convenient reminders using natural language. All dates, commands and tips are in the **[wiki](${ wikiLinks.home })**.`));
+	const container = createContainer().addTextDisplayComponents(textBlock(`## 👋 Hi, I'm Chronos\nSet easy and convenient reminders using natural language. All dates, commands and tips are available in the **[wiki](${ wikiLinks.home })**.`));
 	for (const lines of sections) {
 		container.addSeparatorComponents(new SeparatorBuilder()).addTextDisplayComponents(textBlock(lines.join('\n')));
 	}

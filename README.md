@@ -56,11 +56,11 @@
 | [`/list-reminders`](https://chronos.bschlegel.com/docs/commands/list-reminders/) | Shows your reminders, to edit, skip, cancel or restore them |
 | [`/show-reminder`](https://chronos.bschlegel.com/docs/commands/show-reminder/) | Searches for a single reminder |
 | [`/daily-summary`](https://chronos.bschlegel.com/docs/commands/daily-summary/) | Shows what's coming up, once or every day |
-| `/settings` | All of your settings in one place, including defaults for new reminders |
+| [`/settings`](https://chronos.bschlegel.com/docs/commands/settings/) | All of your settings in one place, including defaults for new reminders |
 | [`/timezone`](https://chronos.bschlegel.com/docs/commands/timezone/) | Sets your timezone, so 9am is *your* 9am |
 | [`/snooze-presets`](https://chronos.bschlegel.com/docs/commands/snooze-presets/) | Sets your own snooze buttons |
 | [`/server-settings`](https://chronos.bschlegel.com/docs/commands/server-settings/) | For admins: a channel for reminders, and who can mention roles |
-| `/server-reminders` | For moderators: shows and cancels reminders in their channels |
+| [`/server-reminders`](https://chronos.bschlegel.com/docs/commands/server-reminders/) | For moderators: shows and cancels reminders in their channels |
 | [`/feedback`](https://chronos.bschlegel.com/docs/commands/feedback/) | Shares an idea or a problem with whoever hosts the bot |
 | [`/privacy`](https://chronos.bschlegel.com/docs/commands/privacy/) | Shows what's stored about you and deletes it on request |
 | [`/help`](https://chronos.bschlegel.com/docs/commands/help/) | A quick overview |
