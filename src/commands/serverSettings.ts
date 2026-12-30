@@ -1,4 +1,5 @@
 import { ApplicationIntegrationType, ChannelType, ChatInputCommandInteraction, InteractionContextType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { buttonRow, wikiButton } from '../components/buttons';
 import { SlashCommand } from '../types';
 import { getGuildSettings, updateGuildSettings } from '../utils/databaseAcces';
 import { GuildSettings, RoleMentionPolicy } from '../utils/DBTypes';
@@ -56,7 +57,6 @@ const command: SlashCommand = {
 			await interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 		};
 		if (!interaction.inCachedGuild()) return reply('❌ This only works in servers I\'m a member of.');
-		// Admins can overwrite who is able to use commands, so this is only a safety net
 		if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) return reply('❌ You need the "Manage Server" permission.');
 
 		const { guildId } = interaction;
@@ -73,7 +73,7 @@ const command: SlashCommand = {
 				mentionRoleId: interaction.options.getRole(optionRole)?.id,
 			});
 		}
-		return reply(describe(await getGuildSettings(guildId)));
+		await interaction.reply({ content: describe(await getGuildSettings(guildId)), components: [buttonRow(wikiButton('admins', 'Guide for admins'))], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 	},
 };
 

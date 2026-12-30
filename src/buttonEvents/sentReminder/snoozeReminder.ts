@@ -1,17 +1,35 @@
 import { ButtonInteraction, MessageFlags, ModalSubmitInteraction } from 'discord.js';
+import { buttonRow, snoozeButtons } from '../../components/buttons';
 import { snoozeModal, whenInputId } from '../../components/modals';
-import { asPrivate, updateLayout } from '../../components/layout';
+import { asPrivate, createContainer, layoutMessage, reminderHeading, textBlock, updateLayout } from '../../components/layout';
 import { getCardView, renderReminderCard } from '../../components/reminderCard';
 import { acknowledgeNag, findReminderById } from '../../utils/databaseAcces';
 import { CreateReminder } from '../../utils/DBTypes';
 import { canUserPostIn } from '../../utils/location';
-import { getParseErrorText, resolveTimezone, saveAndConfirm } from '../../utils/reminders';
-import { parsePreset } from '../../utils/snooze';
+import { hasTooManyReminders, renderParseError, resolveTimezone, saveAndConfirm, tooManyText } from '../../utils/reminders';
+import { getSnoozePresets, parsePreset } from '../../utils/snooze';
 import { parseDate, ParseError } from '../../utils/time';
 
 export async function snoozeReminder(interaction: ButtonInteraction, reminderId: string, preset: string) {
 	const { timezone } = await resolveTimezone(interaction.user.id);
 	await snoozeUntil(interaction, reminderId, parsePreset(preset, timezone));
+}
+
+async function findSnoozable(interaction: ButtonInteraction | ModalSubmitInteraction, reminderId: string) {
+	const userId = interaction.user.id;
+	const reminder = await findReminderById(reminderId);
+	if (reminder && (reminder.receiverIds.includes(userId) || reminder.mention === userId)) return reminder;
+
+	const content = reminder ? '❌ Only people who were reminded can snooze this.' : '⌛ This reminder is too old to be snoozed.';
+	await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+	return undefined;
+}
+
+export async function openSnoozeMenu(interaction: ButtonInteraction, reminderId: string) {
+	const reminder = await findSnoozable(interaction, reminderId);
+	if (!reminder) return;
+	const container = createContainer().addTextDisplayComponents(textBlock(reminderHeading('💤', reminder.reminderContent)), textBlock('Remind me again in:'));
+	await interaction.reply(asPrivate(layoutMessage(container, [buttonRow(...snoozeButtons(reminderId, await getSnoozePresets([interaction.user.id])))])));
 }
 
 export async function snoozeCustom(interaction: ButtonInteraction, reminderId: string) {
@@ -24,20 +42,16 @@ export async function submitSnooze(interaction: ModalSubmitInteraction, [reminde
 	await snoozeUntil(interaction, reminderId, parseDate(interaction.fields.getTextInputValue(whenInputId), timezone));
 }
 
-/**
- * Creates a new reminder for the user that snoozed, other receivers aren't affected
- */
 async function snoozeUntil(interaction: ButtonInteraction | ModalSubmitInteraction, reminderId: string, date: Date | ParseError) {
 	if (typeof date === 'string') {
-		await interaction.reply({ content: getParseErrorText(date), flags: MessageFlags.Ephemeral });
+		await interaction.reply({ ...renderParseError(date), flags: MessageFlags.Ephemeral });
 		return;
 	}
 	const userId = interaction.user.id;
-	const original = await findReminderById(reminderId);
-	const isReceiver = original && (original.receiverIds.includes(userId) || original.mention === userId);
-	if (!isReceiver) {
-		const content = original ? '❌ Only people who were reminded can snooze this.' : '⌛ This reminder is too old to be snoozed.';
-		await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+	const original = await findSnoozable(interaction, reminderId);
+	if (!original) return;
+	if (await hasTooManyReminders(userId)) {
+		await interaction.reply({ content: tooManyText, flags: MessageFlags.Ephemeral });
 		return;
 	}
 
@@ -47,8 +61,7 @@ async function snoozeUntil(interaction: ButtonInteraction | ModalSubmitInteracti
 		receiverIds: [userId],
 		reminderContent: original.reminderContent,
 		reminderDate: date,
-		// The user becomes the owner, who is able to change the text
-		sendInOriginalChannel: original.sendInOriginalChannel && await canUserPostIn(interaction, original.channelId),
+		sendInOriginalChannel: original.sendInOriginalChannel && !original.isModerated && await canUserPostIn(interaction, original.channelId),
 		isComplete: false,
 	};
 	if (original.guildId !== undefined) reminder.guildId = original.guildId;
@@ -57,7 +70,6 @@ async function snoozeUntil(interaction: ButtonInteraction | ModalSubmitInteracti
 	if (original.untilDone) reminder.untilDone = true;
 	if (original.messageUrl) reminder.messageUrl = original.messageUrl;
 
-	// Replace the message, unless others still need it or it would reveal a private reminder
 	const view = getCardView(interaction);
 	const canReplace = view !== 'public' || (original.receiverIds.length === 1 && !original.mention && !original.isPrivate);
 	await saveAndConfirm(reminder, async () => {
@@ -67,6 +79,5 @@ async function snoozeUntil(interaction: ButtonInteraction | ModalSubmitInteracti
 			await interaction.reply(asPrivate(renderReminderCard(reminder, 'private', userId)));
 		}
 	});
-	// The new reminder replaces the one that's still waiting
 	if (original.untilDone) await acknowledgeNag(reminderId, [userId]);
 }

@@ -59,11 +59,6 @@ export const userbaseTimeGauge = new client.Gauge({
 
 const knownUsers = new Set<string>();
 
-/**
- * Adds a user to the userbase, if they aren't already part of it.
- * Only used for statistics, so nobody has to wait for it.
- * @param id user id to be added/checked
- */
 export function updateUserbase(id: string) {
 	if (knownUsers.has(id)) return;
 	const endUserbaseTimer = userbaseTimeGauge.startTimer();
@@ -75,9 +70,10 @@ export function updateUserbase(id: string) {
 		.catch(err => logError(`msg="couldn't update userbase" error="${ stringify(err) }"`));
 }
 
-/**
- * Starts the monitoring route (/metrics). The bot keeps working without it, if the port isn't available.
- */
+export function forgetUser(id: string) {
+	knownUsers.delete(id);
+}
+
 export function startMetricsServer(port: number) {
 	try {
 		const server = Bun.serve({

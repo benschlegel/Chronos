@@ -1,8 +1,9 @@
-import { Client, EmbedBuilder, Message, MessageCreateOptions, TimestampStyles, time } from 'discord.js';
+import { Client, EmbedBuilder, Message, MessageCreateOptions, PermissionFlagsBits, TimestampStyles, time } from 'discord.js';
 import { deliveredReminderRows } from '../components/buttons';
-import { OriginalReminderEmbed } from '../components/embeds';
+import { reminderHeading } from '../components/layout';
 import { reminderTimeGauge, sentReminderAmountGauge } from '../monitoring/prometheus';
 import { addDeliveredReceivers, findDueReminders, rescheduleReminder, resetCanReceiveDMs, setReminderDone } from '../utils/databaseAcces';
+import { accentColor, DEFAULT_REMINDER_CONTENT } from '../utils/constants';
 import { CreateReminder, Nag, SentMessage } from '../utils/DBTypes';
 import { hoursToMs, minutesToMs, stringify, truncate } from '../utils/functions';
 import { logDebug, logError, logWarn } from '../utils/logHelpers';
@@ -14,25 +15,20 @@ import { NAG_INTERVAL } from './sendNags';
 const RETRY_DELAY = minutesToMs(1);
 const GIVE_UP_AFTER = hoursToMs(24);
 const LATE_AFTER = minutesToMs(5);
+const MAX_PREVIEW_LENGTH = 150;
+const MAX_MESSAGE_LENGTH = 2000;
 
-/**
- * What already happened to a reminder that isn't done yet. It's kept in memory in addition to the database,
- * so nothing is sent twice if the database can't be reached for a moment.
- */
 interface Progress {
-	// Progress is only valid for this date, reminders can be edited or repeat
 	date: number;
 	nextAttempt: number;
-	// Not the date of the reminder, because it may be long overdue if the bot was offline
 	firstFailedAt?: number;
 	deliveredTo: Set<string>;
-	// By user id, or 'channel'
+	// by user id or "channel"
 	messages: Record<string, SentMessage>;
 	isDelivered: boolean;
 }
 
 const progress = new Map<string, Progress>();
-// Ids of reminders that are being sent right now
 const inFlight = new Set<string>();
 let isSearching = false;
 
@@ -46,10 +42,6 @@ function getProgress({ _id, reminderDate }: CreateReminder) {
 	return current;
 }
 
-/**
- * Searches for all due reminders of all users, then sends them.
- * Can be called again while reminders are still being sent, so slow requests don't delay other reminders.
- */
 export async function sendReminders(client: Client) {
 	const reminders = await claimDueReminders();
 	if (reminders.length === 0) return;
@@ -57,7 +49,6 @@ export async function sendReminders(client: Client) {
 	logDebug(`msg="sending ${ reminders.length } reminder(s) now."`);
 	sentReminderAmountGauge.set(reminders.length);
 	const endSend = reminderTimeGauge.startTimer({ send: 'send' });
-	// A problem with one reminder must never affect the others
 	await Promise.all(reminders.map(async reminder => {
 		await processReminder(client, reminder);
 		inFlight.delete(reminder._id);
@@ -65,21 +56,15 @@ export async function sendReminders(client: Client) {
 	endSend();
 }
 
-/**
- * Finds due reminders that aren't being sent yet and marks them as in flight
- */
 async function claimDueReminders(): Promise<CreateReminder[]> {
-	// Results of overlapping searches could contain reminders that were sent in the meantime
 	if (isSearching) return [];
 	isSearching = true;
 	try {
-		// For the same reason, use what was in flight before searching
 		const alreadyClaimed = new Set(inFlight);
 		const endFind = reminderTimeGauge.startTimer({ find: 'find' });
 		const dueReminders = await findDueReminders();
 		endFind();
 
-		// Forget reminders that were canceled or edited before they could be sent
 		const dueIds = new Set(dueReminders.map(reminder => reminder._id));
 		for (const id of progress.keys()) {
 			if (!dueIds.has(id) && !inFlight.has(id)) progress.delete(id);
@@ -99,9 +84,7 @@ async function claimDueReminders(): Promise<CreateReminder[]> {
 async function processReminder(client: Client, reminder: CreateReminder) {
 	const current = getProgress(reminder);
 	try {
-		// In case it couldn't be saved last time
 		if (current.deliveredTo.size > 0) await saveDelivered(reminder, current.deliveredTo);
-		// If only the database failed last time, there's nothing left to send
 		current.isDelivered ||= await deliverReminder(client, reminder, { ...current, onDelivered: () => saveDelivered(reminder, current.deliveredTo) });
 		if (!current.isDelivered) {
 			current.firstFailedAt ??= Date.now();
@@ -114,7 +97,6 @@ async function processReminder(client: Client, reminder: CreateReminder) {
 		const nag: Nag | undefined = reminder.untilDone && current.isDelivered
 			? { nextAt: new Date(Date.now() + NAG_INTERVAL), dueAt: reminder.reminderDate, count: 0, pending: reminder.receiverIds, messages: current.messages }
 			: undefined;
-		// Skips everything that was missed while the bot was offline
 		const nextDate = reminder.recurrence && getNextOccurrence(reminder.recurrence, new Date());
 		if (nextDate) {
 			await rescheduleReminder(reminder, nextDate, nag);
@@ -128,10 +110,6 @@ async function processReminder(client: Client, reminder: CreateReminder) {
 	}
 }
 
-/**
- * Remembers who got the reminder, in case the bot is restarted before everyone else did.
- * Must not fail, otherwise a message that was already sent would count as an error.
- */
 async function saveDelivered(reminder: CreateReminder, deliveredTo: Set<string>) {
 	try {
 		await addDeliveredReceivers(reminder, [...deliveredTo]);
@@ -149,20 +127,14 @@ async function forgetDMs(userId: string) {
 }
 
 interface Delivery {
-	// Receivers that were already reached, gets updated
 	deliveredTo: Set<string>;
-	// Gets updated with everything that was sent
 	messages: Record<string, SentMessage>;
 	onDelivered?: () => Promise<void>;
-	// Whether the reminder was already sent before
 	isNag?: boolean;
 }
 
 const toSentMessage = ({ channelId, id }: Message): SentMessage => ({ channelId, messageId: id });
 
-/**
- * @returns false if (parts of) the reminder should be sent again later
- */
 export async function deliverReminder(client: Client, reminder: CreateReminder, { deliveredTo, messages, onDelivered, isNag }: Delivery): Promise<boolean> {
 	let note = '';
 	if (reminder.sendInOriginalChannel) {
@@ -183,7 +155,7 @@ export async function deliverReminder(client: Client, reminder: CreateReminder, 
 	await Promise.all(receivers.map(async receiverId => {
 		try {
 			const presets = await getSnoozePresets([receiverId]);
-			messages[receiverId] = toSentMessage(await client.users.send(receiverId, createMessage(reminder, { note, presets, isNag, dueAt: reminder.reminderDate })));
+			messages[receiverId] = toSentMessage(await client.users.send(receiverId, createMessage(reminder, { note, presets, isNag, dueAt: getDueDate(reminder, isNag) })));
 		} catch (err) {
 			logWarn(`msg="couldn't send reminder via DM" id="${ reminder._id }" error="${ stringify(err) }"`);
 			if (isPermanentError(err)) {
@@ -198,7 +170,6 @@ export async function deliverReminder(client: Client, reminder: CreateReminder, 
 		await onDelivered?.();
 	}));
 
-	// Users can disable DMs. Being pinged in the channel is better than missing the reminder.
 	if (unreachable.length > 0 && !reminder.sendInOriginalChannel && reminder.guildId !== null) {
 		try {
 			const origin = { ...reminder, channelId: reminder.originChannelId ?? reminder.channelId };
@@ -216,6 +187,8 @@ export async function deliverReminder(client: Client, reminder: CreateReminder, 
 	return isDone;
 }
 
+const getDueDate = ({ nag, reminderDate }: CreateReminder, isNag = false) => isNag && nag ? nag.dueAt : reminderDate;
+
 async function sendInChannel(client: Client, reminder: CreateReminder, receiverIds: string[], options: Pick<MessageOptions, 'note' | 'isNag'>) {
 	const channel = await client.channels.fetch(reminder.channelId);
 	if (!channel?.isSendable()) throw new Error('channel does not support messages');
@@ -226,7 +199,7 @@ async function sendInChannel(client: Client, reminder: CreateReminder, receiverI
 	if (reminder.mention && reminder.sendInOriginalChannel && !channel.isDMBased()) {
 		const { mention } = reminder;
 		if (mention === channel.guild.id) {
-			// The id of the @everyone role is the same as the id of the guild
+			// same id as the server
 			tags.push('@everyone');
 			allowedMentions.parse = ['everyone'];
 		} else if (channel.guild.roles.cache.has(mention)) {
@@ -238,10 +211,10 @@ async function sendInChannel(client: Client, reminder: CreateReminder, receiverI
 		}
 	}
 
-	// Don't reveal reminders that nobody else has seen, unless the owner decided to send it in the channel
 	const isHidden = Boolean(reminder.isPrivate) && !reminder.sendInOriginalChannel;
-	const presets = await getSnoozePresets(tags.length === 1 ? receiverIds : []);
-	return channel.send({ ...createMessage(reminder, { ...options, tags, isHidden, presets, dueAt: reminder.reminderDate }), allowedMentions });
+	const canEmbed = channel.isDMBased() || (channel.permissionsFor(channel.client.user)?.has(PermissionFlagsBits.EmbedLinks) ?? true);
+	const presets = tags.length === 1 ? await getSnoozePresets(receiverIds) : undefined;
+	return channel.send({ ...createMessage(reminder, { ...options, tags, isHidden, presets, canEmbed, dueAt: getDueDate(reminder, options.isNag) }), allowedMentions });
 }
 
 interface MessageOptions {
@@ -249,32 +222,39 @@ interface MessageOptions {
 	note?: string;
 	isHidden?: boolean;
 	isNag?: boolean;
-	presets: SnoozePreset[];
+	canEmbed?: boolean;
+	presets?: SnoozePreset[];
 	dueAt?: Date;
 }
 
-export function createMessage(reminder: CreateReminder, { tags = [], note = '', isHidden = false, isNag = false, presets, dueAt }: MessageOptions) {
-	const content = isHidden ? 'Your private reminder is due!' : reminder.reminderContent || 'Reminder';
+function describeNext({ recurrence, reminderDate, isComplete }: CreateReminder) {
+	if (!recurrence || isComplete) return '';
+	const now = new Date();
+	const next = reminderDate > now ? reminderDate : getNextOccurrence(recurrence, now);
+	return next ? ` · next ${ time(next, TimestampStyles.ShortDateTime) }` : ' · this was the last time';
+}
 
-	const embed = EmbedBuilder.from(OriginalReminderEmbed)
-		.setDescription(`### ⌛ ${ truncate(content, 1500) }`);
+export function createMessage(reminder: CreateReminder, { tags = [], note = '', isHidden = false, isNag = false, canEmbed = true, presets, dueAt }: MessageOptions) {
+	const text = isHidden ? 'Your private reminder is due!' : reminder.reminderContent || DEFAULT_REMINDER_CONTENT;
+	const hasText = !isHidden && text !== DEFAULT_REMINDER_CONTENT;
+	const details: string[] = [];
 	if (dueAt) {
-		const isPast = Date.now() - dueAt.getTime() > LATE_AFTER;
-		const name = isNag ? '📅 Was due' : isPast ? '📅 Was due (sorry, I\'m late)' : '📅 Due';
-		embed.addFields({ name, value: time(dueAt, isPast ? TimestampStyles.RelativeTime : TimestampStyles.LongDateTime), inline: true });
+		const isLate = !isNag && Date.now() - dueAt.getTime() > LATE_AFTER;
+		details.push(`📅 ${ isNag || isLate ? 'Was due' : 'Due' } ${ time(dueAt, TimestampStyles.ShortDateTime) }${ isLate ? ' (sorry, I\'m late)' : '' }`);
 	}
-	if (reminder.messageUrl && !isHidden) {
-		embed.addFields({ name: '🔗 About', value: `[Jump to message](${ reminder.messageUrl })`, inline: true });
-	}
+	if (reminder.recurrence) details.push(`🔁 Repeats ${ formatRecurrence(reminder.recurrence) }${ describeNext(reminder) }`);
+	if (reminder.untilDone && !isNag) details.push('🔔 Reminds again until it\'s done');
+	if (reminder.messageUrl && !isHidden) details.push(`🔗 [Jump to message](${ reminder.messageUrl })`);
 
-	if (reminder.recurrence) {
-		embed.addFields({ name: '🔁 Repeats', value: formatRecurrence(reminder.recurrence), inline: true });
-	}
-
+	const footer = [...(canEmbed ? [] : details), tags.join(' '), note].filter(Boolean).join('\n');
+	const preview = canEmbed
+		? truncate(text.replace(/\s+/g, ' '), MAX_PREVIEW_LENGTH)
+		: truncate(text, MAX_MESSAGE_LENGTH - footer.length - 20);
+	const summary = hasText ? `${ isNag ? 'Still open' : 'Reminder' }: ${ preview }` : isHidden ? preview : 'Your reminder is due!';
+	const heading = reminderHeading(isNag ? '🔔' : '⏰', isHidden ? 'Private reminder' : text);
 	return {
-		// The content is what's visible in push notifications
-		content: [`${ isNag ? '🔔 Still open:' : '⏰' } ${ truncate(content, 500) }`, tags.join(' '), note].filter(Boolean).join('\n'),
-		embeds: [embed],
+		content: [summary, footer].filter(Boolean).join('\n'),
+		embeds: canEmbed ? [new EmbedBuilder().setColor(accentColor).setDescription([heading, ...details].join('\n'))] : [],
 		components: deliveredReminderRows(reminder, presets),
 		allowedMentions: { parse: [] },
 	} satisfies MessageCreateOptions;

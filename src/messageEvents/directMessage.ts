@@ -5,7 +5,7 @@ import { welcomeUser } from '../components/welcome';
 import { promNumRequests } from '../monitoring/prometheus';
 import { CreateReminder } from '../utils/DBTypes';
 import { logInfo } from '../utils/logHelpers';
-import { getParseErrorText, resolveTimezone, saveAndConfirm } from '../utils/reminders';
+import { hasTooManyReminders, renderParseError, resolveTimezone, saveAndConfirm, tooManyText } from '../utils/reminders';
 import { parseReminder } from '../utils/time';
 
 export async function handleDM(message: Message) {
@@ -20,7 +20,11 @@ export async function handleDM(message: Message) {
 	const { timezone, timezoneHint } = await resolveTimezone(userId);
 	const { reminder: parsed, error } = parseReminder(message.content, timezone);
 	if (error !== undefined) {
-		await message.reply({ content: getParseErrorText(error), allowedMentions: { parse: [] } });
+		await message.reply({ ...renderParseError(error), allowedMentions: { parse: [] } });
+		return;
+	}
+	if (await hasTooManyReminders(userId)) {
+		await message.reply(tooManyText);
 		return;
 	}
 

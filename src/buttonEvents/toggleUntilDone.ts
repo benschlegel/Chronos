@@ -13,5 +13,5 @@ export async function changeUntilDone(interaction: ButtonInteraction, reminderId
 		await interaction.reply({ content, flags: MessageFlags.Ephemeral });
 		return;
 	}
-	await updateLayout(interaction, renderReminderCard(updated, getCardView(interaction), userId));
+	await updateLayout(interaction, renderReminderCard(updated, getCardView(interaction), userId, undefined, true));
 }

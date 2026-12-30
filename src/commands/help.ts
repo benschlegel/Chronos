@@ -8,7 +8,7 @@ import { userCommandContexts, userCommandInstalls } from './contexts';
 const command: SlashCommand = {
 	command: new SlashCommandBuilder()
 		.setName('help')
-		.setDescription('A quick overview of everything I can do.')
+		.setDescription('A quick overview of everything I can do, with a link to the wiki.')
 		.setContexts(userCommandContexts)
 		.setIntegrationTypes(userCommandInstalls),
 

@@ -8,7 +8,7 @@ import { MessageCommand } from '../types';
 import { CreateReminder } from '../utils/DBTypes';
 import { canReachViaDM, getTargetChannel, isExternal, unreachableText } from '../utils/location';
 import { logInfo } from '../utils/logHelpers';
-import { getParseErrorText, resolveTimezone, saveAndConfirm } from '../utils/reminders';
+import { hasTooManyReminders, renderParseError, resolveTimezone, saveAndConfirm, tooManyText } from '../utils/reminders';
 import { parseReminder } from '../utils/time';
 import { userCommandContexts, userCommandInstalls } from './contexts';
 
@@ -22,7 +22,6 @@ const command: MessageCommand = {
 	async execute(interaction: MessageContextMenuCommandInteraction) {
 		const message = interaction.targetMessage;
 		const { timezone } = await resolveTimezone(interaction.user.id);
-		// 'cleanContent' isn't available if the bot isn't a member of the server
 		const content = message.cleanContent || message.content || `Message from ${ message.author.displayName }`;
 		await interaction.showModal(remindMessageModal(interaction.channelId, message.id, content, timezone));
 	},
@@ -38,7 +37,11 @@ export async function submitRemindMessage(interaction: ModalSubmitInteraction, [
 	const { timezone, timezoneHint } = await resolveTimezone(userId);
 	const { reminder: parsed, error } = parseReminder(interaction.fields.getTextInputValue(whenInputId), timezone);
 	if (error !== undefined) {
-		await interaction.reply({ content: getParseErrorText(error), flags: MessageFlags.Ephemeral });
+		await interaction.reply({ ...renderParseError(error), flags: MessageFlags.Ephemeral });
+		return;
+	}
+	if (await hasTooManyReminders(userId)) {
+		await interaction.reply({ content: tooManyText, flags: MessageFlags.Ephemeral });
 		return;
 	}
 	const external = isExternal(interaction);

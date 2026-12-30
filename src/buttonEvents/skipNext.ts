@@ -5,10 +5,6 @@ import { findReminderById, skipOccurrence } from '../utils/databaseAcces';
 import { getNextOccurrence } from '../utils/recurrence';
 import { notActiveText } from '../utils/reminders';
 
-/**
- * Skips the next time a recurring reminder is due
- * @param date the date that was displayed to the user
- */
 export async function skipNext(interaction: ButtonInteraction, reminderId: string, date: string) {
 	const userId = interaction.user.id;
 	const fail = async (content: string) => {
@@ -24,7 +20,7 @@ export async function skipNext(interaction: ButtonInteraction, reminderId: strin
 	const updated = reminder.reminderDate.getTime() === Number(date) ? await skipOccurrence(reminder, userId, next) : null;
 	const current = updated ?? await findReminderById(reminderId);
 	if (!current) return fail(notActiveText);
-	await updateLayout(interaction, renderReminderCard(current, getCardView(interaction), userId));
+	await updateLayout(interaction, renderReminderCard(current, getCardView(interaction), userId, undefined, true));
 	if (!updated) {
 		await interaction.followUp({ content: '🔄 This message was outdated, so nothing was skipped. The date is up to date now.', flags: MessageFlags.Ephemeral });
 	}

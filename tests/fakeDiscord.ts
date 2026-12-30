@@ -7,6 +7,7 @@ export const CHANNEL = '100000000000000002';
 export const DM_CHANNEL = '100000000000000003';
 export const OTHER_CHANNEL = '100000000000000005';
 export const LOCKED_CHANNEL = '100000000000000006';
+export const NO_EMBED_CHANNEL = '100000000000000010';
 export const ROLE = '100000000000000004';
 export const BOT = '100000000000000009';
 export const ALICE = '200000000000000001';
@@ -14,29 +15,24 @@ export const BOB = '200000000000000002';
 
 const ALL_PERMISSIONS = String((1n << 53n) - 1n);
 export const READ_ONLY = String(1n << 10n);
-// View channels and send messages
-export const MEMBER_PERMISSIONS = String((1n << 10n) | (1n << 11n));
+// view channels, send messages, embed links
+export const MEMBER_PERMISSIONS = String((1n << 10n) | (1n << 11n) | (1n << 14n));
 let nextId = 300000000000000000n;
 export const createId = () => String(nextId++);
 
 const user = (id: string) => ({ id, username: `user${ id.slice(-1) }`, discriminator: '0', global_name: null, avatar: null, bot: id === BOT });
 
-/** All components of a message, no matter how deep they are nested */
 export function getComponents(data: any): any[] {
 	return (data.components ?? []).flatMap((component: any) => [component, ...getComponents(component), ...(component.accessory ? [component.accessory] : [])]);
 }
 
 export const getText = (data: any) => getComponents(data).filter(component => component.type === 10).map(component => component.content).join('\n');
 
-/** Names of all buttons and menus */
 export const customIds = (data: any) => getComponents(data).filter(component => component.custom_id).map(component => component.custom_id.split(':')[0]);
 
-/**
- * Uses the real discord.js, only the HTTP requests to discord are replaced
- */
 export function createFakeDiscord() {
 	const requests: SentRequest[] = [];
-	// Return a status to let a request fail
+	// returned status fails the request
 	const state = { fail: undefined as ((request: SentRequest) => number | undefined) | undefined };
 
 	const client = new Client({
@@ -74,6 +70,7 @@ export function createFakeDiscord() {
 			{ id: CHANNEL, type: 0, name: 'general' },
 			{ id: OTHER_CHANNEL, type: 0, name: 'reminders' },
 			{ id: LOCKED_CHANNEL, type: 0, name: 'locked', permission_overwrites: [{ id: GUILD, type: 0, allow: '0', deny: String(1n << 11n) }] },
+			{ id: NO_EMBED_CHANNEL, type: 0, name: 'plain', permission_overwrites: [{ id: GUILD, type: 0, allow: '0', deny: String(1n << 14n) }] },
 		],
 	});
 	guild.members._add({ user: user(BOT), roles: [] });
@@ -85,9 +82,6 @@ export function createFakeDiscord() {
 		};
 	}
 
-	/**
-	 * Creates an interaction the same way as if it was received by the gateway
-	 */
 	function receive(type: number, data: object, options: { userId?: string, inDM?: boolean, external?: 'guild' | 'group', roles?: string[], message?: object, permissions?: string, appPermissions?: string } = {}) {
 		const { userId = ALICE, inDM = false, external, roles = [], message, permissions = MEMBER_PERMISSIONS, appPermissions = ALL_PERMISSIONS } = options;
 		const id = createId();

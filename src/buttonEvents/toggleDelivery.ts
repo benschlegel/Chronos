@@ -15,7 +15,6 @@ export async function toggleDelivery(interaction: ButtonInteraction, reminderId:
 	const reminder = await findReminderById(reminderId);
 	if (!reminder || reminder.isComplete) return fail(notActiveText);
 	if (reminder.receiverIds[0] !== userId) return fail('❌ Only the creator can change how this reminder is sent.');
-	// Permissions of the bot are only known for the current channel
 	if (!reminder.sendInOriginalChannel && reminder.channelId === interaction.channelId && !canPostInChannel(interaction)) {
 		return fail('❌ I\'m not allowed to send messages in this channel.');
 	}
@@ -26,5 +25,5 @@ export async function toggleDelivery(interaction: ButtonInteraction, reminderId:
 
 	const updated = await toggleReminderDelivery(reminderId, userId);
 	if (!updated) return fail(notActiveText);
-	await updateLayout(interaction, renderReminderCard(updated, getCardView(interaction), userId));
+	await updateLayout(interaction, renderReminderCard(updated, getCardView(interaction), userId, undefined, true));
 }

@@ -1,23 +1,29 @@
 import { DiscordAPIError } from 'discord.js';
 import { config } from '../config';
 import { updateUserbase } from '../monitoring/prometheus';
-import { createReminder, deleteReminder, getUserTimezone } from './databaseAcces';
+import { buttonRow, wikiButton } from '../components/buttons';
+import { MAX_ACTIVE_REMINDERS } from './constants';
+import { createReminder, deleteReminder, getAllUserReminders, getUserTimezone } from './databaseAcces';
 import { CreateReminder } from './DBTypes';
 import { stringify } from './functions';
 import { logDebug, logError } from './logHelpers';
 import { MIN_REPEAT_MINUTES } from './recurrence';
 import { ParseError } from './time';
 
-/**
- * Errors that won't go away by trying again (e.g. deleted channel, missing permissions, closed DMs)
- */
 export function isPermanentError(err: unknown) {
 	return err instanceof DiscordAPIError && [400, 403, 404].includes(err.status);
 }
 
 export const notActiveText = '⌛ This reminder isn\'t active anymore.';
 
-export function getParseErrorText(error: ParseError) {
+export const tooManyText = `📚 You already have ${ MAX_ACTIVE_REMINDERS } reminders, which is the limit. Cancel some of them using \`/list-reminders\`, then try again.`;
+
+export async function hasTooManyReminders(userId: string) {
+	const reminders = await getAllUserReminders(userId);
+	return reminders.filter(({ receiverIds }) => receiverIds[0] === userId).length >= MAX_ACTIVE_REMINDERS;
+}
+
+function getParseErrorText(error: ParseError) {
 	if (error === 'too-often') return `🐇 That's a bit too often, reminders can repeat every ${ MIN_REPEAT_MINUTES } minutes at most.`;
 	if (error === 'unclear-end') return '🏁 I don\'t understand when this should end. Try something like `until 5 june`, `until friday` or `for 2 weeks`.';
 	if (error === 'ends-early') return '🏁 That would end before it repeats even once. Choose a later end, or leave it out.';
@@ -28,23 +34,24 @@ export function getParseErrorText(error: ParseError) {
 		: `🤔 I couldn't find out when to remind you. ${examples}`;
 }
 
-/**
- * Returns the timezone to use for a user and whether they picked it themselves
- */
+export const withInput = (content: string, input: string) => `${ content }\n\nYou wrote:\n>>> ${ input }`;
+
+export function renderParseError(error: ParseError, input?: string) {
+	const isRepeat = error !== 'no-date' && error !== 'past';
+	return {
+		content: input ? withInput(getParseErrorText(error), input) : getParseErrorText(error),
+		components: [buttonRow(isRepeat ? wikiButton('repeating', 'How to repeat reminders') : wikiButton('dates', 'Everything I understand'))],
+	};
+}
+
 export async function resolveTimezone(userId: string) {
 	const userTimezone = await getUserTimezone(userId);
 	return {
 		timezone: userTimezone ?? config.defaultTimezone,
-		// Displayed until the user picks a timezone
 		timezoneHint: userTimezone ? undefined : config.defaultTimezone,
 	};
 }
 
-/**
- * Saves a reminder before confirming it to the user, so there's never a confirmation for a reminder that doesn't exist.
- * If discord rejects the confirmation, the reminder gets removed again. It's kept for other errors (e.g. timeouts),
- * because the user might have received the confirmation anyway.
- */
 export async function saveAndConfirm(reminder: CreateReminder, confirm: () => Promise<unknown>) {
 	await createReminder(reminder);
 	try {

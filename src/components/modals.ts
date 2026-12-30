@@ -10,6 +10,9 @@ import { formatInTimezone } from '../utils/time';
 export const whenInputId = 'when';
 export const contentInputId = 'content';
 export const repeatInputId = 'repeat';
+export const feedbackInputId = 'feedback';
+export const MIN_FEEDBACK_LENGTH = 5;
+export const MAX_FEEDBACK_LENGTH = 1000;
 export const presetInputIds = ['first', 'second', 'third'] as const;
 
 function whenInput(timezone: string, value?: string) {
@@ -69,6 +72,19 @@ export function snoozePresetsModal(presets: string[]) {
 		const label = new LabelBuilder().setLabel(`Button ${ i + 1 }`).setTextInputComponent(input);
 		return i === 0 ? label.setDescription('Leave everything empty to go back to the defaults') : label;
 	}));
+}
+
+export function feedbackModal() {
+	const input = new TextInputBuilder()
+		.setCustomId(feedbackInputId)
+		.setStyle(TextInputStyle.Paragraph)
+		.setPlaceholder('It would be great if…')
+		.setMinLength(MIN_FEEDBACK_LENGTH)
+		.setMaxLength(MAX_FEEDBACK_LENGTH)
+		.setRequired(true);
+	return modal('feedback-modal', [], 'Send feedback').addLabelComponents(
+		new LabelBuilder().setLabel('What should be better?').setDescription('Ideas, bugs, or dates I didn\'t understand. Saved together with your user id.').setTextInputComponent(input),
+	);
 }
 
 export function remindMessageModal(channelId: string, messageId: string, content: string, timezone: string) {

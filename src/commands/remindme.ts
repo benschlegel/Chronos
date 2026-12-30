@@ -10,23 +10,21 @@ import { canPostInChannel, truncate } from '../utils/functions';
 import { canReachViaDM, canUserPostIn, getTargetChannel, isExternal, unreachableText } from '../utils/location';
 import { logInfo } from '../utils/logHelpers';
 import { formatRecurrence } from '../utils/recurrence';
-import { getParseErrorText, resolveTimezone, saveAndConfirm } from '../utils/reminders';
+import { hasTooManyReminders, renderParseError, resolveTimezone, saveAndConfirm, tooManyText, withInput } from '../utils/reminders';
 import { formatInTimezone, parseReminder } from '../utils/time';
 import { userCommandContexts, userCommandInstalls } from './contexts';
 
-// Name of options
 const optionTitle = 'reminder';
 const optionMention = 'mention';
-const optionDelivery = 'deliver-in-dm';
+const optionDelivery = 'send-to';
+const optionPrivate = 'private';
 const optionUntilDone = 'until-done';
 
-// Discord limit for autocomplete names and values
+type Delivery = 'dm' | 'channel';
+
 const MAX_CHOICE_LENGTH = 100;
 const SUGGESTED_TIMES = ['in 30 minutes', 'in 3 hours', 'tomorrow at 9am', 'next monday at 9am', 'every weekday at 9am'];
 
-/**
- * Previews when a reminder is due while typing, or suggests times if there is none yet
- */
 export function getReminderSuggestions(input: string, timezone: string, now = new Date()) {
 	const text = input.trim();
 	const candidates = text && parseReminder(text, timezone, now).reminder
@@ -42,9 +40,6 @@ export function getReminderSuggestions(input: string, timezone: string, now = ne
 	});
 }
 
-/**
- * Don't allow users to ping roles they couldn't ping themselves, unless the server allows it
- */
 function canMentionRole(interaction: ChatInputCommandInteraction, role: NonNullable<CommandInteractionOption['role']>, settings?: GuildSettings) {
 	const isEveryone = role.id === interaction.guildId;
 	const hasMentionRole = interaction.inCachedGuild() && settings?.mentionRoleId && interaction.member.roles.cache.has(settings.mentionRoleId);
@@ -71,10 +66,19 @@ const command: SlashCommand = {
 				.setName(optionMention)
 				.setDescription('Also mention this user or role (reminder will be sent in this channel)')
 				.setRequired(false))
-		.addBooleanOption(option =>
+		.addStringOption(option =>
 			option
 				.setName(optionDelivery)
-				.setDescription('Send the reminder via DM (default) or in this channel')
+				.setDescription('Where to send the reminder (default: direct message)')
+				.addChoices(
+					{ name: 'Direct message', value: 'dm' satisfies Delivery },
+					{ name: 'This channel', value: 'channel' satisfies Delivery },
+				)
+				.setRequired(false))
+		.addBooleanOption(option =>
+			option
+				.setName(optionPrivate)
+				.setDescription('Hide the reminder from everyone else in this channel')
 				.setRequired(false))
 		.addBooleanOption(option =>
 			option
@@ -93,21 +97,26 @@ const command: SlashCommand = {
 		logInfo(`command="/remindme" userId="${ userId }"`);
 
 		const mention = interaction.options.get(optionMention);
-		const deliverInDM = interaction.options.getBoolean(optionDelivery) ?? !mention;
+		const text = interaction.options.getString(optionTitle, true);
+		const delivery = interaction.options.getString(optionDelivery) as Delivery | null ?? (mention ? 'channel' : 'dm');
 		const external = isExternal(interaction);
-		const sendInOriginalChannel = interaction.inGuild() && !deliverInDM;
+		const sendInOriginalChannel = interaction.inGuild() && delivery === 'channel';
+		const isPrivate = interaction.inGuild() && Boolean(interaction.options.getBoolean(optionPrivate));
 
 		const { settings, isDefaultChannel, target } = await getTargetChannel(interaction, interaction.channelId);
 
 		const fail = async (content: string) => {
-			await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+			await interaction.reply({ content: withInput(content, text), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 		};
 
-		if (external && (mention || !deliverInDM)) {
+		if (external && (mention || delivery === 'channel')) {
 			return fail('❌ I\'m not a member of this server or chat, so I can only remind you via DM here.');
 		}
 		if (mention && !sendInOriginalChannel) {
 			return fail('❌ Mentions only work for reminders that are sent in a channel.');
+		}
+		if (isPrivate && sendInOriginalChannel) {
+			return fail(`❌ Everyone could see this, so private reminders are always sent via DM. Leave out \`${ mention ? optionMention : optionDelivery }\` or \`${ optionPrivate }\`.`);
 		}
 		if (mention?.role) {
 			if (!canMentionRole(interaction, mention.role, settings)) {
@@ -122,15 +131,18 @@ const command: SlashCommand = {
 		}
 
 		const { timezone, timezoneHint } = await resolveTimezone(userId);
-		const { reminder: parsed, error } = parseReminder(interaction.options.getString(optionTitle, true), timezone);
-		if (error !== undefined) return fail(getParseErrorText(error));
+		const { reminder: parsed, error } = parseReminder(text, timezone);
+		if (error !== undefined) {
+			await interaction.reply({ ...renderParseError(error, text), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+			return;
+		}
+		if (await hasTooManyReminders(userId)) return fail(tooManyText);
 
 		if (external && !await canReachViaDM(interaction.client, userId)) return fail(unreachableText);
 
 		const reminder: CreateReminder = {
 			_id: interaction.id,
 			...target,
-			// Nothing can be sent there if the bot isn't a member
 			guildId: external ? null : interaction.guildId,
 			receiverIds: [userId],
 			...parsed,
@@ -140,8 +152,7 @@ const command: SlashCommand = {
 		if (interaction.options.getBoolean(optionUntilDone)) reminder.untilDone = true;
 		if (mention) reminder.mention = mention.value as string;
 
-		if (external) {
-			// Others can't join, because the bot might not be able to send them a DM
+		if (external || isPrivate) {
 			reminder.isPrivate = true;
 			await saveAndConfirm(reminder, () => interaction.reply(asPrivate(renderReminderCard(reminder, 'private', userId, timezoneHint))));
 		} else {

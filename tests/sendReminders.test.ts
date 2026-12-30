@@ -2,9 +2,9 @@ import { Collection } from 'mongodb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { sendSummaries } from '../src/intervalFunctions/sendSummaries';
 import { sendReminders } from '../src/intervalFunctions/sendReminders';
-import { createReminder, disableSummary, findReminderById, getUserSettings, updateReminder, updateUserSettings } from '../src/utils/databaseAcces';
+import { cancelAsModerator, createReminder, disableSummary, findReminderById, getUserSettings, setReminderDone, updateReminder, updateUserSettings } from '../src/utils/databaseAcces';
 import { CreateReminder } from '../src/utils/DBTypes';
-import { ALICE, BOB, CHANNEL, createFakeDiscord, createId, GUILD, OTHER_CHANNEL, ROLE } from './fakeDiscord';
+import { ALICE, BOB, CHANNEL, createFakeDiscord, createId, GUILD, NO_EMBED_CHANNEL, OTHER_CHANNEL, ROLE } from './fakeDiscord';
 
 let discord: ReturnType<typeof createFakeDiscord>;
 
@@ -46,6 +46,72 @@ describe('sending reminders', () => {
 		const [message] = sentTo(`/channels/${ CHANNEL }/messages`);
 		expect(message.allowed_mentions).toMatchObject({ users: [ALICE], roles: [], parse: [] });
 		expect(message.components[0].components).toHaveLength(5);
+	});
+
+	test('contains a short text for notifications and a card with everything else', async () => {
+		await addDueReminder();
+		await sendReminders(discord.client);
+		const [simple] = sentTo(dmChannel(ALICE));
+		expect(simple.content).toBe('Reminder: call mom');
+		expect(simple.embeds[0].description).toMatch(/^# ⏰ call mom\n📅 Due <t:\d+:f>$/);
+		expect(simple.components[0].components.map((button: any) => button.label)).toEqual(['✓ Done', 'Snooze 10 min', '1 hour', '1 day', 'Custom…']);
+
+		const long = 'x'.repeat(1000);
+		const receiverIds = Array.from({ length: 50 }, createId);
+		await addDueReminder({ sendInOriginalChannel: true, receiverIds, reminderContent: long, messageUrl: 'https://discord.com/channels/1/2/3' });
+		await sendReminders(discord.client);
+		const [message] = sentTo(`/channels/${ CHANNEL }/messages`);
+		expect(message.content.length).toBeLessThanOrEqual(2000);
+		expect(message.content).not.toContain(long);
+		expect(message.content).toContain(`<@${ receiverIds.at(-1) }>`);
+		expect(message.embeds[0].description).toContain(long);
+		expect(message.embeds[0].description).toContain('Jump to message');
+	});
+
+	test('the full text is sent without the permission to embed links', async () => {
+		const receiverIds = Array.from({ length: 50 }, createId);
+		await addDueReminder({ sendInOriginalChannel: true, channelId: NO_EMBED_CHANNEL, reminderContent: 'y'.repeat(400) });
+		await addDueReminder({ sendInOriginalChannel: true, channelId: NO_EMBED_CHANNEL, reminderContent: 'x'.repeat(1000), receiverIds });
+		await sendReminders(discord.client);
+		const messages = sentTo(`/channels/${ NO_EMBED_CHANNEL }/messages`);
+		const [short, long] = ['y', 'x'].map(letter => messages.find(message => message.content.includes(letter.repeat(10))));
+		expect(short.content).toContain('y'.repeat(400));
+		expect(short.content).toContain('📅 Due');
+		expect(short.embeds).toEqual([]);
+		expect(long.content.length).toBeLessThanOrEqual(2000);
+		expect(long.content).toContain(`<@${ receiverIds.at(-1) }>`);
+	});
+
+	test('reminders canceled while being sent stay canceled', async () => {
+		const id = await addDueReminder({ sendInOriginalChannel: true, untilDone: true });
+		const reminder = await findReminderById(id);
+		await cancelAsModerator(id, CHANNEL);
+		await setReminderDone(reminder!, { nextAt: new Date(), dueAt: new Date(), count: 0, pending: [ALICE], messages: {} });
+		expect(await findReminderById(id)).toMatchObject({ isCanceled: true, isModerated: true });
+		expect((await findReminderById(id))?.nag).toBeUndefined();
+	});
+
+	test('reminders that are late say so, with the exact date', async () => {
+		const reminderDate = new Date(Date.now() - 3_600_000);
+		await addDueReminder({ reminderDate });
+		await sendReminders(discord.client);
+		expect(sentTo(dmChannel(ALICE))[0].embeds[0].description).toContain(`Was due <t:${ Math.floor(reminderDate.getTime() / 1000) }:f> (sorry, I'm late)`);
+	});
+
+	test('repeating reminders contain the next date, unless it was the last time', async () => {
+		const reminderDate = new Date(Math.floor(Date.now() / 60_000) * 60_000);
+		const recurrence = { unit: 'day', interval: 1, anchor: reminderDate, timezone: 'UTC' } as const;
+		await addDueReminder({ reminderDate, recurrence });
+		await addDueReminder({ reminderDate, recurrence: { ...recurrence, until: new Date(reminderDate.getTime() + 3_600_000) }, receiverIds: [BOB] });
+		await sendReminders(discord.client);
+		expect(sentTo(dmChannel(ALICE))[0].embeds[0].description).toContain(`next <t:${ reminderDate.getTime() / 1000 + 86_400 }:f>`);
+		expect(sentTo(dmChannel(BOB))[0].embeds[0].description).toContain('last time');
+	});
+
+	test('reminders without a text make sense as well', async () => {
+		await addDueReminder({ reminderContent: 'Reminder' });
+		await sendReminders(discord.client);
+		expect(sentTo(dmChannel(ALICE))[0].content).toBe('Your reminder is due!');
 	});
 
 	test('mentions roles', async () => {

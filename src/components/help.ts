@@ -1,11 +1,8 @@
 import { Client, SeparatorBuilder } from 'discord.js';
-import { buttonRow, openListButton } from './buttons';
+import { buttonRow, feedbackButton, openListButton, wikiButton } from './buttons';
 import { createContainer, layoutMessage, textBlock } from './layout';
+import { wikiLinks } from '../utils/constants';
 
-/**
- * Creates a clickable command, if its id is already known
- * @param name can include a subcommand (e.g. "daily-summary enable")
- */
 function mentionCommand(client: Client, name: string) {
 	const command = client.application?.commands.cache.find(({ name: commandName }) => commandName === name.split(' ')[0]);
 	return command ? `</${ name }:${ command.id }>` : `\`/${ name }\``;
@@ -20,6 +17,7 @@ export function renderHelp(client: Client) {
 			'> water plants tomorrow at 6pm',
 			'> standup every weekday at 9:30 until june',
 			'Or right-click a message → Apps → **Remind me about this**, or simply write me a DM.',
+			'In a server, use the `private` option to hide it from others.',
 		],
 		[
 			'### 🔔 Receive',
@@ -40,9 +38,9 @@ export function renderHelp(client: Client) {
 		],
 	];
 
-	const container = createContainer().addTextDisplayComponents(textBlock('## 👋 Hi, I\'m Chronos\nSet easy and convenient reminders using natural language.'));
+	const container = createContainer().addTextDisplayComponents(textBlock(`## 👋 Hi, I'm Chronos\nSet easy and convenient reminders using natural language. All dates, commands and tips are in the **[wiki](${ wikiLinks.home })**.`));
 	for (const lines of sections) {
 		container.addSeparatorComponents(new SeparatorBuilder()).addTextDisplayComponents(textBlock(lines.join('\n')));
 	}
-	return layoutMessage(container, [buttonRow(openListButton())]);
+	return layoutMessage(container, [buttonRow(wikiButton('home', 'Open the wiki'), openListButton(), feedbackButton())]);
 }
