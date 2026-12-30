@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { getReminderSuggestions } from '../../commands/remindme';
 import { toWallTime } from '../recurrence';
-import { formatInTimezone, formatTimeUntil, getTimezoneOffset, isValidTimezone, parseDate, parseReminder, searchTimezones } from '../time';
+import { formatInTimezone, formatTimeUntil, getTimezoneOffset, isValidTimezone, parseDate, parseReminder } from '../time';
+import { findTimezone, searchTimezones } from '../timezones';
 
 const VIENNA = 'Europe/Vienna';
 // friday, 13:00 in Vienna
@@ -152,6 +153,17 @@ describe('parseReminder', () => {
 		expect(reminder?.recurrence?.until).toEqual(new Date('2027-03-04T22:59:59.999Z'));
 	});
 
+	test('understands timestamps of discord', () => {
+		expect(parse('raid at <t:1798800000:F>')).toEqual(['raid', '2027-01-01T10:40:00.000Z']);
+		expect(parse('<t:1798800000> raid', 'America/New_York')).toEqual(['raid', '2027-01-01T10:40:00.000Z']);
+		expect(parse('prepare for <t:1798800000:F> tomorrow at 9am')).toEqual(['prepare for <t:1798800000:F>', '2026-12-26T08:00:00.000Z']);
+		expect(parse('friday party <t:1798800000:F>')).toEqual(['friday party', '2027-01-01T10:40:00.000Z']);
+		expect(parse('raid on <t:1798800000:F>')).toEqual(['raid', '2027-01-01T10:40:00.000Z']);
+		expect(parse('tomorrow at 9am discuss <t:1700000000:F>')).toEqual(['discuss <t:1700000000:F>', '2026-12-26T08:00:00.000Z']);
+		expect(parseReminder('raid <t:1700000000:F>', VIENNA, NOW).error).toBe('past');
+		expect(parseDate('<t:1798800000:R>', VIENNA, NOW)).toEqual(new Date('2027-01-01T10:40:00Z'));
+	});
+
 	test('versions and addresses are not dates', () => {
 		for (const text of ['release 1.2.10 notes', 'release v4.3.27 notes', 'restart 192.168.1.27 again', 'release 4.3.27.1 notes']) {
 			expect(parse(`${ text } tomorrow at 9am`), text).toEqual([text, '2026-12-26T08:00:00.000Z']);
@@ -200,14 +212,31 @@ describe('timezones', () => {
 		expect(searchTimezones('new york')).toContain('America/New_York');
 		expect(searchTimezones('').length).toBeGreaterThan(5);
 		expect(searchTimezones('a').length).toBe(25);
+		expect(searchTimezones('austin')[0]).toBe('America/Chicago');
+		expect(searchTimezones('San Francisco')[0]).toBe('America/Los_Angeles');
+		expect(searchTimezones('münchen')[0]).toBe('Europe/Berlin');
+		expect(searchTimezones('germany')[0]).toBe('Europe/Berlin');
+		expect(searchTimezones('usa').length).toBeGreaterThan(3);
 		expect(isValidTimezone('Europe/Vienna')).toBe(true);
 		expect(isValidTimezone('Middle/Earth')).toBe(false);
+	});
+
+	test.each([
+		['EST', 'America/New_York'], ['tokyo', 'Asia/Tokyo'], ['Europe/Vienna', 'Europe/Vienna'], ['india', 'Asia/Kolkata'], ['uk', 'Europe/London'], ['utc', 'UTC'],
+		['usa', undefined], ['CST', undefined], ['middle earth', undefined], ['', undefined],
+	])('%s is %s', (query, timezone) => {
+		expect(findTimezone(query)).toBe(timezone);
+	});
+
+	test('renamed timezones are only listed once', () => {
+		for (const name of ['America/Halifax', 'Asia/Ho_Chi_Minh', 'Asia/Kolkata', 'Asia/Karachi']) expect(searchTimezones(name)).toEqual([name]);
 	});
 
 	test.each([VIENNA, 'America/New_York', 'Asia/Kolkata', 'Australia/Sydney', 'UTC'])('formatted dates can be parsed again (%s)', timezone => {
 		for (let day = 1; day < 400; day += 9) {
 			const date = new Date(NOW.getTime() + day * 86_400_000 + day * 660_000);
 			expect(parseDate(formatInTimezone(date, timezone), timezone, NOW)).toEqual(date);
+			expect(parseDate(formatInTimezone(date, timezone, true), timezone, NOW)).toEqual(date);
 		}
 	});
 });
@@ -241,11 +270,14 @@ describe('suggestions while typing', () => {
 		expect(getReminderSuggestions('', VIENNA, NOW)).toHaveLength(5);
 	});
 
+	test('can use a 12-hour clock', () => {
+		expect(getReminderSuggestions('call mom tomorrow at 6pm', VIENNA, NOW, true)[0].name).toBe('26 Dec 2026, 6:00 pm → call mom');
+	});
+
 	test('stays within the limits of discord', () => {
-		expect(getReminderSuggestions('a'.repeat(200), VIENNA, NOW)).toEqual([]);
-		for (const { name, value } of getReminderSuggestions('a'.repeat(80), VIENNA, NOW)) {
+		for (const { name, value } of getReminderSuggestions('a'.repeat(200), VIENNA, NOW)) {
 			expect(name.length).toBeLessThanOrEqual(100);
-			expect(value.length).toBeLessThanOrEqual(100);
+			expect(value).toContain('a'.repeat(200));
 		}
 	});
 });

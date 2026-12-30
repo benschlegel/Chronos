@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { Recurrence } from '../DBTypes';
-import { findRecurrence, formatRecurrence, getNextOccurrence } from '../recurrence';
+import { findRecurrence, formatRecurrence, getNextOccurrence, getShortestGap } from '../recurrence';
 import { parseReminder, parseRepeat, parseTimeOfDay } from '../time';
 
 const VIENNA = 'Europe/Vienna';
@@ -62,6 +62,33 @@ describe('parsing recurring reminders', () => {
 		['meditate every day for 10 minutes at 7am', 'meditate for 10 minutes', 'every day', '2026-12-26T06:00'],
 		['work every day until done', 'work until done', 'every day', '2026-12-26T08:00'],
 		['call every monday at 9am EST', 'call', 'every Monday', '2026-12-28T14:00'],
+		['pay rent first monday of every month', 'pay rent', 'every month on the first Monday', '2027-01-04T08:00'],
+		['pay rent every first monday of the month at 10am', 'pay rent', 'every month on the first Monday', '2027-01-04T09:00'],
+		['review on the last friday of every month at 3pm', 'review', 'every month on the last Friday', '2026-12-25T14:00'],
+		['pay rent on the last day of every month', 'pay rent', 'every month on the last day', '2026-12-31T08:00'],
+		['every last day of the month pay rent', 'pay rent', 'every month on the last day', '2026-12-31T08:00'],
+		['pay rent on the first day of every month', 'pay rent', 'every month', '2027-01-01T08:00'],
+		['meetup monthly on the second tuesday at 7pm', 'meetup', 'every month on the second Tuesday', '2027-01-12T18:00'],
+		['call mom every month on the 5th', 'call mom', 'every month', '2027-01-05T08:00'],
+		['clean on the third of every month', 'clean', 'every month', '2027-01-03T08:00'],
+		['clean every month on the twenty-first at 10am', 'clean', 'every month', '2027-01-21T09:00'],
+		['pay first invoice on the fifth of each month', 'pay first invoice', 'every month', '2027-01-05T08:00'],
+		['check the third shelf every month', 'check the third shelf', 'every month', '2026-12-26T08:00'],
+		['meds every day at 9am and 9pm', 'meds', 'every day at 09:00 and 21:00', '2026-12-25T20:00'],
+		['take meds every day at 8, 14 and 20', 'take meds', 'every day at 08:00, 14:00 and 20:00', '2026-12-25T13:00'],
+		['meds every weekday at 9:30, noon, and 6pm', 'meds', 'every weekday at 09:30, 12:00 and 18:00', '2026-12-25T17:00'],
+		['cook every day at 7pm, 8 people', 'cook, 8 people', 'every day', '2026-12-25T18:00'],
+		// other times and days stay part of the text
+		['every day at 8am discuss 9:30 and 10:30 slots', 'discuss 9:30 and 10:30 slots', 'every day', '2026-12-26T07:00'],
+		['standup every weekday at 8am, prepare the 9:00 and 9:05 calls', 'standup, prepare the 9:00 and 9:05 calls', 'every weekday', '2026-12-28T07:00'],
+		['every day at 8am call mom, free between 1pm and 3pm', 'call mom, free between 1pm and 3pm', 'every day', '2026-12-26T07:00'],
+		['between 9am and 10am slots every day at 8am and 8pm', 'between 9am and 10am slots', 'every day at 08:00 and 20:00', '2026-12-25T19:00'],
+		['x every day starting tomorrow at 9am and 9pm', 'x', 'every day at 09:00 and 21:00', '2026-12-26T08:00'],
+		['every month on the 5th check report on the second', 'check report on the second', 'every month', '2027-01-05T08:00'],
+		['x every day at <t:1798800000:F>', 'x', 'every day', '2027-01-01T10:40'],
+		['meds every day at 9am and 9pm until <t:1798800000:F>', 'meds', 'every day at 09:00 and 21:00 until 1 Jan 2027', '2026-12-25T20:00'],
+		['x every day until <t:1798800000:D>', 'x', 'every day until 1 Jan 2027', '2026-12-26T08:00'],
+		['x every hour until <t:1798800000:F>', 'x', 'every hour until 1 Jan 2027, 11:40', '2026-12-25T13:00'],
 		// next day in Vienna
 		['call every monday at 8pm EST', 'call', 'every Tuesday', '2026-12-29T01:00'],
 	])('%s', (input, content, recurrence, date) => {
@@ -117,7 +144,8 @@ describe('parsing recurring reminders', () => {
 	});
 
 	test.each([
-		'x every first monday of the month at 9am', 'x every second monday of the month', 'x on the last friday of every month', 'x on the 1st and 15th of every month',
+		'x first and third monday of every month', 'x every first and third monday of the month', 'x first monday and tuesday of every month', 'x every second day of the month', 'x every first monday of the month at 8pm EST',
+		'x every fifth monday of the month', 'x every day at 9 and 10pm', 'x every day at 9am and 9pm EST', 'x every day at 9am and 25:00', 'x on the 1st and 15th of every month', 'x on the first and fifteenth of every month', 'x on the 1st and fifteenth of every month', 'x on the fifth and 15th of every month', 'x every month on the 5th and on the tenth', 'x on the first, tenth and twentieth of every month', 'x on the thirty-second of every month', 'x on the last of every month', 'x every third of the month', 'x every last of the month',
 		'x every 15th', 'x every few days', 'x every january', 'x every monday at 9 and every thursday at 10',
 		'x every 1.5h', 'x every 1.5 hours', 'x every 1h30m', 'x every two and a half hours', 'x every hour and a half', 'x every 2 and a half hours',
 		'x every monday or tuesday at 9', 'x every weekday or saturday', 'x every day except sunday at 9', 'x every day at 9 except on sundays', 'x every day but friday', 'x daily except weekends',
@@ -126,13 +154,36 @@ describe('parsing recurring reminders', () => {
 		expect(parseReminder(input, VIENNA, NOW).error).toBe('unclear-repeat');
 	});
 
+	test.each([
+		'x every day between 9am and 5pm', 'x every hour between 9 and 5pm', 'x between 1pm and 3pm', 'x tomorrow between 9am and 5pm', 'x tomorrow at 9am and 9pm', 'x at 9am and 9pm tomorrow', 'x tomorrow at 9:00, 12:00 and 15:00', 'x tomorrow at 9 and 21',
+	])('%s needs an exact time', input => {
+		expect(parseReminder(input, VIENNA, NOW).error).toBe('unclear-time');
+	});
+
+	test('numbers after a time are not another time', () => {
+		expect(parse('call bob tomorrow at 9am and 2 others')?.[0]).toBe('call bob and 2 others');
+		expect(parse('pick between 2 and 3 options tomorrow at 9am')?.[0]).toBe('pick between 2 and 3 options');
+		expect(parse('tomorrow at 8am discuss 9:30 and 10:30 slots')?.[0]).toBe('discuss 9:30 and 10:30 slots');
+	});
+
+	test.each([
+		['call mom tomorrow at 9am, she is free between 1pm and 3pm', 'call mom, she is free between 1pm and 3pm', '2026-12-26T08:00'],
+		['prepare interview between 2 and 4pm tomorrow at 9am', 'prepare interview between 2 and 4pm', '2026-12-26T08:00'],
+		['tomorrow prepare interview between 2 and 4pm at 9am', 'prepare interview between 2 and 4pm', '2026-12-26T08:00'],
+		['in 1 hour, 5pm meeting prep', '5pm meeting prep', '2026-12-25T13:00'],
+	])('other times are fine if the date is clear: %s', (input, content, date) => {
+		expect(parse(input)).toEqual([content, undefined, date]);
+	});
+
 	test('rejects reminders that repeat too often', () => {
 		expect(parseReminder('spam every minute', VIENNA, NOW).error).toBe('too-often');
 		expect(parseReminder('spam every 5m', VIENNA, NOW).error).toBe('too-often');
 		expect(parseReminder('spam every 0 days', VIENNA, NOW).error).toBe('too-often');
+		expect(parseReminder('spam every day at 9:00 and 9:05', VIENNA, NOW).error).toBe('too-often');
+		expect(parseReminder('spam every day at 23:55 and 0:00', VIENNA, NOW).error).toBe('too-often');
 	});
 
-	test.each(['every day', 'every 3 days', 'every weekday', 'every weekend', 'every Monday and Thursday', 'every 2 Tuesday', 'every 2 weeks', 'every month', 'every 45 minutes'])('%s can be parsed again', text => {
+	test.each(['every day', 'every 3 days', 'every weekday', 'every weekend', 'every Monday and Thursday', 'every 2 Tuesday', 'every 2 weeks', 'every month', 'every 45 minutes', 'every month on the first Monday', 'every 2 months on the last day'])('%s can be parsed again', text => {
 		const phrase = findRecurrence(text);
 		expect(typeof phrase === 'object' && formatRecurrence(phrase.rule)).toBe(text);
 	});
@@ -162,6 +213,34 @@ describe('next occurrence', () => {
 	test('days of the week', () => {
 		expect(occurrences({ unit: 'week', days: [1, 4] }, '2026-12-28T08:00:00Z', 4)).toEqual(['2026-12-28T08:00', '2026-12-31T08:00', '2027-01-04T08:00', '2027-01-07T08:00']);
 		expect(occurrences({ unit: 'week', days: [2], interval: 2 }, '2026-12-29T18:00:00Z', 3)).toEqual(['2026-12-29T18:00', '2027-01-12T18:00', '2027-01-26T18:00']);
+	});
+
+	test('days of the month', () => {
+		expect(occurrences({ unit: 'month', nth: 1, days: [1] }, '2027-01-04T08:00:00Z', 4)).toEqual(['2027-01-04T08:00', '2027-02-01T08:00', '2027-03-01T08:00', '2027-04-05T07:00']);
+		expect(occurrences({ unit: 'month', nth: -1, days: [5] }, '2026-12-25T08:00:00Z', 3)).toEqual(['2026-12-25T08:00', '2027-01-29T08:00', '2027-02-26T08:00']);
+		expect(occurrences({ unit: 'month', nth: -1 }, '2027-02-28T08:00:00Z', 3)).toEqual(['2027-02-28T08:00', '2027-03-31T07:00', '2027-04-30T07:00']);
+		expect(getNextOccurrence({ unit: 'month', interval: 1, nth: 1, days: [1], anchor: new Date('2020-01-06T08:00:00Z'), timezone: VIENNA }, NOW)?.toISOString()).toBe('2027-01-04T08:00:00.000Z');
+	});
+
+	test('several times per day', () => {
+		const times = [{ hour: 9, minute: 0 }, { hour: 21, minute: 0 }];
+		expect(occurrences({ unit: 'day', times }, '2027-03-27T20:00:00Z', 4)).toEqual(['2027-03-27T20:00', '2027-03-28T07:00', '2027-03-28T19:00', '2027-03-29T07:00']);
+		expect(occurrences({ unit: 'week', days: [1, 4], times }, '2026-12-28T08:00:00Z', 4)).toEqual(['2026-12-28T08:00', '2026-12-28T20:00', '2026-12-31T08:00', '2026-12-31T20:00']);
+	});
+
+	test('several times per day are kept when editing', () => {
+		const result = parseRepeat('every day at 09:00 and 21:00', VIENNA, new Date('2026-12-26T08:00:00Z'), NOW);
+		expect(typeof result === 'object' && formatRecurrence(result.recurrence)).toBe('every day at 09:00 and 21:00');
+	});
+
+	test('shortest gap', () => {
+		const gap = (input: string, now = NOW) => getShortestGap(parseReminder(input, VIENNA, now).reminder!.recurrence!) / 3_600_000;
+		expect(gap('x every hour')).toBe(1);
+		expect(gap('x every day at 9am and 7pm')).toBe(10);
+		expect(gap('x every monday and thursday')).toBe(72);
+		expect(gap('x every week')).toBe(7 * 24);
+		// the clocks change in between
+		expect(gap('x every weekday', new Date('2027-03-25T12:00:00Z'))).toBe(24);
 	});
 
 	test('skips everything that was missed', () => {

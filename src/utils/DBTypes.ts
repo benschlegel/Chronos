@@ -5,6 +5,10 @@ export interface Recurrence {
   interval: number;
   // 0 = sunday
   days?: number[];
+  // with unit month, -1 = last
+  nth?: number;
+  // several times per day
+  times?: { hour: number, minute: number }[];
   // first occurrence
   anchor: Date;
   timezone: string;
@@ -57,6 +61,9 @@ export interface CreateReminder {
   messageUrl?: string;
   mention?: string;
   untilDone?: boolean;
+  earlyMinutes?: number;
+  // reminderDate of the last early reminder
+  earlySentFor?: Date;
   nag?: Nag;
 }
 
@@ -88,6 +95,9 @@ export interface UserSettings {
   timezone?: string;
   canReceiveDMs?: boolean;
   isWelcomed?: boolean;
+  is12Hour?: boolean;
+  isPrivateByDefault?: boolean;
+  isUntilDoneByDefault?: boolean;
   // e.g. "tomorrow morning"
   snoozePresets?: string[];
   summary?: {

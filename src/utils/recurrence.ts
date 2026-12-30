@@ -30,6 +30,26 @@ const DAY_RANGE_REGEX = new RegExp(`${ EVERY }${ DAY_RANGE }\\b`, 'i');
 const GROUP_REGEX = /\b(?:every|each)\s+(weekday|workday|weekend)s?\b/i;
 const TIME_OF_DAY_REGEX = /\b(?:every|each)\s+(morning|afternoon|evening|night)\b/i;
 const NTH_OF_MONTH_REGEX = /\b(?:every|each)\s+(\d{1,2})(?:st|nd|rd|th)\s+(?:day\s+)?of\s+(?:(?:the|each|every)\s+)?month\b/i;
+const NTHS: Record<string, number> = { 'first': 1, '1st': 1, 'second': 2, '2nd': 2, 'third': 3, '3rd': 3, 'fourth': 4, '4th': 4, 'last': -1 };
+const NTH_PATTERN = `(?:${ Object.keys(NTHS).join('|') })`;
+const NTH_DAY_PATTERN = `(${ NTH_PATTERN })\\s+(${ DAY_PATTERN }|(?<=(?:first|1st|last)\\s+)day)`;
+const EVERY_NTH_DAY_REGEX = new RegExp(`${ EVERY }${ NTH_DAY_PATTERN }\\s+(?:of|in)\\s+(?:the|a|each|every)\\s+month\\b`, 'i');
+// e.g. "last friday of every month" or "every month on the last friday"
+const NTH_DAY_REGEXES = [
+	new RegExp(`(?:\\bon\\s+)?(?:\\bthe\\s+)?\\b${ NTH_DAY_PATTERN }\\s+(?:of|in)(?=\\s*$|\\s{2})`, 'i'),
+	new RegExp(`\\bon\\s+(?:the\\s+)?${ NTH_DAY_PATTERN }\\b(?!\\s+of\\b)`, 'i'),
+];
+const ORDINAL_WORDS = [
+	'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth',
+	'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth',
+];
+const ORDINAL_WORD = `(?:(twenty|thirty)[\\s-])?\\b(${ ORDINAL_WORDS.join('|') }|thirtieth)`;
+// e.g. "third of every month"
+const ORDINAL_WORD_OF_REGEX = new RegExp(`\\b${ ORDINAL_WORD }(?=(?:\\s+and\\s+(?:the\\s+)?\\S+)?\\s+of(?:\\s*$|\\s{2}))`, 'gi');
+// e.g. "every month on the third"
+const ON_ORDINAL_WORD_REGEX = new RegExp(`(?<=\\bon\\s+the\\s+)${ ORDINAL_WORD }(?=\\s*$|\\s{2}|\\s+at\\b)`, 'gi');
+// e.g. "5th and on the tenth"
+const ANOTHER_ORDINAL_WORD_REGEX = new RegExp(`^\\s*(?:,|&|and\\b)\\s*(?:and\\s+)?(?:on\\s+)?the\\s+${ ORDINAL_WORD }(?=\\s*$|\\s{2}|\\s+at\\b)`, 'i');
 const DAY_OF_MONTH_REGEX = /\b(?:on\s+)?(?:the\s+(\d{1,2})(?:st|nd|rd|th)\b(?:\s+of\b)?|(\d{1,2})(?:st|nd|rd|th)\s+of(?=\s*$|\s{2}))/i;
 
 // "daily at 9am", not "weekly report"
@@ -43,6 +63,10 @@ const WEEK_RANGE_REGEX = new RegExp(`(?:\\b(?:on|from)\\s+)?\\b${ DAY_RANGE }\\b
 // unsupported phrases
 const SECONDS_REGEX = /\b(?:every|each)\s+\d+\s*sec(?:ond)?s?\b/i;
 const NTH_WEEKDAY_REGEX = new RegExp(`\\b(?:first|second|third|fourth|fifth|last|${ ORDINAL })\\s+(?:${ DAY_PATTERN }|day|weekday|workday|weekend)\\b`, 'i');
+// e.g. "first and third monday"
+const NTH_LIST_REGEX = new RegExp(`\\b${ NTH_PATTERN }\\s*(?:[,&]|and\\b|or\\b)|(?:[,&]|\\band|\\bor)\\s*(?:on\\s+)?(?:the\\s+)?(?:${ NTH_PATTERN }|${ DAY_PATTERN })\\b`, 'i');
+// e.g. "last of every month"
+const LAST_OF_REGEX = /\blast\s+of(?=\s*$|\s{2})/i;
 const OF_MONTH_REGEX = /^\s*(?:of|in)\s+(?:the|a|each|every)\s+month\b/i;
 const AND_A_HALF_REGEX = /^\s*and\s+a\s+half\b/i;
 // e.g. "every monday or tuesday"
@@ -50,6 +74,8 @@ const OR_DAY_REGEX = new RegExp(`^\\s*,?\\s*or\\s+(?:(?:every|each|on)\\s+)?(?:$
 // e.g. "except on sundays"
 const EXCEPT_REGEX = new RegExp(`\\b(?:except|excluding|but|besides|without|apart\\s+from|other\\s+than)\\s+(?:(?:for|not|on|the)\\s+)*(?:${ DAY_PATTERN }|weekday|workday|weekend|holiday)s?\\b`, 'i');
 const UNCLEAR_REGEXES = [
+	new RegExp(`${ EVERY }(?:${ ORDINAL_WORD }|last)\\s+of\\b`, 'i'),
+	new RegExp(`${ EVERY }${ NTH_PATTERN }\\s*(?:[,&]|and\\b|or\\b)`, 'i'),
 	// e.g. "every 1.5h" or "every 1h30m"
 	new RegExp(`${ EVERY }\\d[\\d.,]*(?:[hmdw]|${ UNIT_PATTERN })(?:\\b|\\d)`, 'i'),
 	new RegExp(`${ EVERY }\\S+\\s+and\\s+a\\s+half\\b`, 'i'),
@@ -60,7 +86,9 @@ const UNCLEAR_REGEXES = [
 
 export interface WallTime { year: number, month: number, day: number, hour: number, minute: number }
 
-export type RecurrenceRule = Pick<Recurrence, 'unit' | 'interval' | 'days'>;
+export type TimeOfDay = Pick<WallTime, 'hour' | 'minute'>;
+
+export type RecurrenceRule = Pick<Recurrence, 'unit' | 'interval' | 'days' | 'nth' | 'times'>;
 
 export interface RecurrencePhrase {
 	rule: RecurrenceRule;
@@ -88,6 +116,13 @@ export function fromWallTime({ year, month, day, hour, minute }: WallTime, timez
 const getWeekday = ({ year, month, day }: WallTime) => new Date(Date.UTC(year, month, day)).getUTCDay();
 const getDaysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 
+function getNthDay(year: number, month: number, { nth = 1, days }: RecurrenceRule) {
+	const last = getDaysInMonth(year, month);
+	if (!days) return last;
+	const first = 1 + (days[0] - getWeekday({ year, month, day: 1, hour: 0, minute: 0 }) + 7) % 7;
+	return nth > 0 ? first + (nth - 1) * 7 : first + Math.floor((last - first) / 7) * 7;
+}
+
 function parseInterval(text: string | undefined) {
 	if (!text) return 1;
 	return NUMBERS[text.toLowerCase()] ?? parseInt(text, 10);
@@ -111,6 +146,18 @@ function parseUnit(text: string): RecurrenceUnit {
 	return unit.startsWith('h') ? 'hour' : unit as RecurrenceUnit;
 }
 
+function parseNthDay(nth: string, day: string): Pick<RecurrencePhrase, 'dayOfMonth'> & Pick<Recurrence, 'nth' | 'days'> {
+	const value = NTHS[nth.toLowerCase()];
+	if (day.toLowerCase() !== 'day') return { nth: value, days: findDays(day) };
+	return value > 0 ? { dayOfMonth: value } : { nth: value };
+}
+
+// e.g. "twenty-first" -> "21th"
+function replaceOrdinalWord(_: string, tens: string | undefined, word: string) {
+	const day = word.toLowerCase() === 'thirtieth' ? 30 : ORDINAL_WORDS.indexOf(word.toLowerCase()) + 1;
+	return `${ day + (tens ? tens.toLowerCase() === 'twenty' ? 20 : 30 : 0) }th`;
+}
+
 const cut = (input: string, { index, 0: text }: RegExpExecArray) => `${ input.slice(0, index) } ${ input.slice(index + text.length) }`;
 
 export function findRecurrence(input: string): RecurrencePhrase | 'too-often' | 'unclear-repeat' | undefined {
@@ -124,6 +171,10 @@ export function findRecurrence(input: string): RecurrencePhrase | 'too-often' | 
 		defaultTime = { hour: DAY_TIMES[match[1].toLowerCase()], minute: 0 };
 	} else if ((match = GROUP_REGEX.exec(input))) {
 		rule = { unit: 'week', interval: 1, days: match[1].toLowerCase() === 'weekend' ? WEEKEND : WEEKDAYS };
+	} else if ((match = EVERY_NTH_DAY_REGEX.exec(input))) {
+		const { dayOfMonth: day, ...nth } = parseNthDay(match[1], match[2]);
+		rule = { unit: 'month', interval: 1, ...nth };
+		dayOfMonth = day;
 	} else if ((match = NTH_OF_MONTH_REGEX.exec(input))) {
 		rule = { unit: 'month', interval: 1 };
 		dayOfMonth = Number(match[1]);
@@ -165,10 +216,23 @@ export function findRecurrence(input: string): RecurrencePhrase | 'too-often' | 
 	}
 
 	if (rule.unit === 'month') {
-		// e.g. "last friday of every month"
-		if (NTH_WEEKDAY_REGEX.test(rest)) return 'unclear-repeat';
-		const day = dayOfMonth === undefined && DAY_OF_MONTH_REGEX.exec(rest);
+		const nthDay = !rule.nth && dayOfMonth === undefined && NTH_DAY_REGEXES.map(regex => regex.exec(rest)).find(Boolean);
+		if (nthDay) {
+			const { dayOfMonth: firstDay, ...nth } = parseNthDay(nthDay[1], nthDay[2]);
+			Object.assign(rule, nth);
+			dayOfMonth = firstDay;
+			rest = cut(rest, nthDay);
+		}
+		if ((rule.nth || nthDay) && NTH_LIST_REGEX.test(rest)) return 'unclear-repeat';
+		if (NTH_WEEKDAY_REGEX.test(rest) || LAST_OF_REGEX.test(rest)) return 'unclear-repeat';
+		if (dayOfMonth === undefined && !rule.nth) {
+			rest = rest.replace(ORDINAL_WORD_OF_REGEX, replaceOrdinalWord);
+			// keeps "on the 5th check report on the second"
+			if (!DAY_OF_MONTH_REGEX.test(rest)) rest = rest.replace(ON_ORDINAL_WORD_REGEX, replaceOrdinalWord);
+		}
+		const day = dayOfMonth === undefined && !rule.nth && DAY_OF_MONTH_REGEX.exec(rest);
 		if (day) {
+			if (ANOTHER_ORDINAL_WORD_REGEX.test(rest.slice(day.index + day[0].length))) return 'unclear-repeat';
 			dayOfMonth = Number(day[1] ?? day[2]);
 			rest = cut(rest, day);
 		}
@@ -209,11 +273,12 @@ export function getFirstOccurrence(phrase: RecurrencePhrase, found: FoundDate | 
 	const today = toWallTime(now, timezone);
 	const start = { ...(found?.hasDate ? found.wall : today), ...getRecurrenceTime(phrase, found) };
 
-	if (dayOfMonth) {
+	if (dayOfMonth || rule.nth) {
 		for (let i = 0; ; i++) {
 			const { year, month } = toWallTime(new Date(Date.UTC(start.year, start.month + i, 1, 12)), 'UTC');
-			if (dayOfMonth > getDaysInMonth(year, month)) continue;
-			const date = fromWallTime({ ...start, year, month, day: dayOfMonth }, timezone);
+			const day = dayOfMonth ?? getNthDay(year, month, rule);
+			if (day > getDaysInMonth(year, month)) continue;
+			const date = fromWallTime({ ...start, year, month, day }, timezone);
 			if (date > now) return date;
 		}
 	}
@@ -231,8 +296,12 @@ export function getNextOccurrence(recurrence: Recurrence, after: Date) {
 }
 
 function findNextOccurrence(recurrence: Recurrence, after: Date): Date {
-	const { unit, interval, days, anchor, timezone } = recurrence;
+	const { unit, interval, days, anchor, timezone, times } = recurrence;
 	if (after < anchor) return anchor;
+	if (times) {
+		const dates = times.map(time => findNextOccurrence({ ...recurrence, times: undefined, time }, after).getTime());
+		return new Date(Math.min(...dates));
+	}
 
 	if (unit === 'minute' || unit === 'hour') {
 		const step = interval * (unit === 'hour' ? 60 : 1) * 60_000;
@@ -265,11 +334,28 @@ function findNextOccurrence(recurrence: Recurrence, after: Date): Date {
 			next.year += Math.floor(months / 12);
 			next.month = months % 12;
 			// 31st becomes 30th in shorter months
-			next.day = Math.min(start.day, getDaysInMonth(next.year, next.month));
+			next.day = recurrence.nth ? getNthDay(next.year, next.month, recurrence) : Math.min(start.day, getDaysInMonth(next.year, next.month));
 		}
 		const date = fromWallTime(next, timezone);
 		if (date > after) return date;
 	}
+}
+
+// a week has the most different gaps, 7 days with 10 times each
+const MAX_GAPS = 7 * 10;
+
+// by clock time, so changing clocks don't matter
+export function getShortestGap(recurrence: Recurrence) {
+	const { year, month, day, hour, minute } = toWallTime(recurrence.anchor, recurrence.timezone);
+	const rule: Recurrence = { ...recurrence, timezone: 'UTC', anchor: new Date(Date.UTC(year, month, day, hour, minute)) };
+	let shortest = Infinity;
+	let date = rule.anchor;
+	for (let i = 0; i < MAX_GAPS; i++) {
+		const next = findNextOccurrence(rule, date);
+		shortest = Math.min(shortest, next.getTime() - date.getTime());
+		date = next;
+	}
+	return shortest;
 }
 
 export function formatRecurrence({ until, timezone, ...rule }: RecurrenceRule & Partial<Pick<Recurrence, 'until' | 'timezone'>>) {
@@ -279,14 +365,24 @@ export function formatRecurrence({ until, timezone, ...rule }: RecurrenceRule & 
 	return `${ formatRule(rule) } until ${ isEndOfDay ? formatDay(until, timezone) : formatInTimezone(until, timezone) }`;
 }
 
-function formatRule({ unit, interval, days }: RecurrenceRule) {
+const formatDayName = (day: number) => DAY_NAMES[day][0].toUpperCase() + DAY_NAMES[day].slice(1);
+const formatList = (items: string[]) => items.length > 1 ? `${ items.slice(0, -1).join(', ') } and ${ items.at(-1) }` : items[0];
+
+function formatRule({ times, ...rule }: RecurrenceRule) {
+	const text = formatDays(rule);
+	return times ? `${ text } at ${ formatList(times.map(time => [time.hour, time.minute].map(part => String(part).padStart(2, '0')).join(':'))) }` : text;
+}
+
+function formatDays({ unit, interval, days, nth }: RecurrenceRule): string {
+	if (nth) {
+		const name = Object.keys(NTHS).find(key => NTHS[key] === nth);
+		return `${ formatDays({ unit, interval }) } on the ${ name } ${ days ? formatDayName(days[0]) : 'day' }`;
+	}
 	if (days) {
 		const key = days.join();
 		if (interval === 1 && key === WEEKDAYS.join()) return 'every weekday';
 		if (interval === 1 && key === WEEKEND.join()) return 'every weekend';
-		const names = days.map(day => DAY_NAMES[day][0].toUpperCase() + DAY_NAMES[day].slice(1));
-		const list = names.length > 1 ? `${ names.slice(0, -1).join(', ') } and ${ names.at(-1) }` : names[0];
-		return `every ${ interval === 1 ? '' : `${ interval } ` }${ list }`;
+		return `every ${ interval === 1 ? '' : `${ interval } ` }${ formatList(days.map(formatDayName)) }`;
 	}
 	return interval === 1 ? `every ${ unit }` : `every ${ interval } ${ unit }s`;
 }
