@@ -84,11 +84,6 @@ export interface Feedback {
   createdAt: Date;
 }
 
-export interface Userbase {
-  _id: string;
-  ids: string[];
-}
-
 export interface UserSettings {
   // user id
   _id: string;

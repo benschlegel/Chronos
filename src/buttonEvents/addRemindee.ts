@@ -1,7 +1,6 @@
 import { ButtonInteraction, MessageFlags } from 'discord.js';
 import { updateLayout } from '../components/layout';
 import { getCardView, renderReminderCard } from '../components/reminderCard';
-import { updateUserbase } from '../monitoring/prometheus';
 import { addReceiverToReminder, findReminderById } from '../utils/databaseAcces';
 import { MAX_RECEIVERS } from '../utils/constants';
 import { canUserPostIn } from '../utils/location';
@@ -9,8 +8,6 @@ import { notActiveText } from '../utils/reminders';
 
 export async function addRemindee(interaction: ButtonInteraction, reminderId: string) {
 	const userId = interaction.user.id;
-	updateUserbase(userId);
-
 	const reminder = await findReminderById(reminderId);
 	const canSwitch = reminder && !reminder.isComplete && !reminder.sendInOriginalChannel && !reminder.receiverIds.includes(userId);
 	const switchToChannel = canSwitch ? await canUserPostIn(interaction, reminder.channelId, reminder.receiverIds[0]) : false;

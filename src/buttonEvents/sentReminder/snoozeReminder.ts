@@ -15,10 +15,17 @@ export async function snoozeReminder(interaction: ButtonInteraction, reminderId:
 	await snoozeUntil(interaction, reminderId, parsePreset(preset, timezone));
 }
 
+// also works for those who left or stopped being mentioned since the message was sent
+function wasReminded(interaction: ButtonInteraction | ModalSubmitInteraction) {
+	if (!interaction.isButton() && !interaction.isFromMessage()) return false;
+	// private messages with snooze buttons are only shown to those who were reminded
+	return getCardView(interaction) === 'private' || interaction.message.mentions.users.has(interaction.user.id);
+}
+
 async function findSnoozable(interaction: ButtonInteraction | ModalSubmitInteraction, reminderId: string) {
 	const userId = interaction.user.id;
 	const reminder = await findReminderById(reminderId);
-	if (reminder && (reminder.receiverIds.includes(userId) || reminder.mention === userId)) return reminder;
+	if (reminder && (reminder.receiverIds.includes(userId) || reminder.mention === userId || (reminder.sendInOriginalChannel && wasReminded(interaction)))) return reminder;
 
 	const content = reminder ? '❌ Only people who were reminded can snooze this.' : '⌛ This reminder is too old to be snoozed.';
 	await interaction.reply({ content, flags: MessageFlags.Ephemeral });
@@ -71,7 +78,7 @@ async function snoozeUntil(interaction: ButtonInteraction | ModalSubmitInteracti
 	if (original.messageUrl) reminder.messageUrl = original.messageUrl;
 
 	const view = getCardView(interaction);
-	const canReplace = view !== 'public' || (original.receiverIds.length === 1 && !original.mention && !original.isPrivate);
+	const canReplace = view !== 'public' || (original.receiverIds.length === 1 && original.receiverIds[0] === userId && !original.mention && !original.isPrivate);
 	await saveAndConfirm(reminder, async () => {
 		if (canReplace && (interaction.isButton() || interaction.isFromMessage())) {
 			await updateLayout(interaction, renderReminderCard(reminder, view, userId));

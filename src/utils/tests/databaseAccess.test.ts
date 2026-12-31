@@ -1,28 +1,25 @@
 import { Collection, Db, MongoClient } from 'mongodb';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import {
-	addReceiverToReminder, cancelOwnedReminder, collectionNameMetrics, collectionNameReminders, createReminder, dbName, deleteOldReminders,
+	addReceiverToReminder, cancelOwnedReminder, collectionNameReminders, createReminder, dbName, deleteOldReminders,
 	findDueReminders, findReminderById, getUserRemindersPage, removeUserFromReminder, restoreReminder, setReminderDone, toggleReminderDelivery, updateReminder,
 } from '../databaseAcces';
-import { CreateReminder, Userbase } from '../DBTypes';
+import { CreateReminder } from '../DBTypes';
 
 let dbClient: MongoClient;
 const uri = globalThis.process.env['MONGO_URI'] as string;
 let database: Db;
 let reminderCollection: Collection<CreateReminder>;
-let metricCollection: Collection<Userbase>;
 
 beforeAll(async () => {
 	dbClient = new MongoClient(uri);
 
 	database = dbClient.db(dbName);
 	reminderCollection = database.collection<CreateReminder>(collectionNameReminders);
-	metricCollection = database.collection<Userbase>(collectionNameMetrics);
 });
 
 beforeEach(async () => {
 	await reminderCollection.deleteMany({});
-	await metricCollection.deleteMany({});
 });
 
 afterAll(async () => {
@@ -44,9 +41,6 @@ describe('basics', () => {
 	test('database should be empty on init', async () => {
 		const foundReminders = await reminderCollection.countDocuments();
 		expect(foundReminders).toBe(0);
-
-		const foundMetrics = await metricCollection.countDocuments();
-		expect(foundMetrics).toBe(0);
 	});
 });
 
@@ -92,9 +86,6 @@ describe('simple db access', () => {
 		test('database should be empty after cleanup', async () => {
 			const foundReminders = await reminderCollection.countDocuments();
 			expect(foundReminders).toBe(0);
-
-			const foundMetrics = await metricCollection.countDocuments();
-			expect(foundMetrics).toBe(0);
 		});
 	});
 });

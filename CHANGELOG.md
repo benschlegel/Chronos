@@ -5,6 +5,7 @@
 ### New features
 
 - Shortcuts in direct messages, for phones where commands are harder to type: `list`, `upcoming`, `recent`, `settings`, `privacy`, `feedback` and `help`. Variations like `show my reminders` or `what's coming up?` work as well
+- _Stop mentioning me_ button on repeating reminders, for people who are mentioned but don't take part
 
 ### Improvements
 
@@ -12,6 +13,8 @@
 - `/help` links to the support server and Ko-fi
 - Commands sent as text, e.g. `/remindme call mom at 6pm` or `/list-reminders`, work in direct messages
 - Logs don't contain IDs of users, servers and channels anymore. Usage is only counted in total, using the new metrics `chronos_commands_total` and `chronos_active_users`
+- The settings of a server are deleted once the bot is removed from it, even if the bot was offline at that time
+- There's no list of user IDs anymore. The number of users (`chronos_userbase`) is the number of people with saved settings or reminders instead, and `chronos_userbase_time` was removed
 
 ### Fixes
 
@@ -19,6 +22,7 @@
 
 ### Migration
 
+- The old list of user IDs is deleted automatically. `chronos_userbase` can be lower than before, as people who only joined or listed reminders aren't counted, and it can go down once old data is deleted
 - Logs written by older versions still contain user IDs and should be deleted. With docker, this happens once the container is recreated
 - `docker-compose.example.yml` limits the size of logs, copy `logging` to your own `docker-compose.yml`
 

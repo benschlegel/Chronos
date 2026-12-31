@@ -2,7 +2,7 @@ import { Collection } from 'mongodb';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getCommandData } from '../src/handlers/command';
 import { handleBotInteraction } from '../src/handlers/interaction';
-import { createReminder, findReminderById, getAllUserReminders, getGuildSettings, getUserSettings, setReminderDone, updateGuildSettings, updateUserSettings } from '../src/utils/databaseAcces';
+import { createReminder, deleteGuildSettings, findReminderById, getAllUserReminders, getGuildSettings, getUserSettings, setReminderDone, updateGuildSettings, updateUserSettings } from '../src/utils/databaseAcces';
 import { MAX_ACTIVE_REMINDERS } from '../src/utils/constants';
 import { CreateReminder } from '../src/utils/DBTypes';
 import { formatClock } from '../src/utils/time';
@@ -584,6 +584,18 @@ describe('/server-settings', () => {
 	const inChannel = { name: 'send-to', type: 3, value: 'channel' };
 
 	beforeEach(() => updateGuildSettings(GUILD, { reminderChannelId: undefined, roleMentions: undefined, mentionRoleId: undefined }));
+
+	test('are deleted without affecting other servers', async () => {
+		const otherGuild = '100000000000000099';
+		await updateGuildSettings(GUILD, { reminderChannelId: CHANNEL });
+		await updateGuildSettings(otherGuild, { reminderChannelId: OTHER_CHANNEL });
+		// cached
+		expect((await getGuildSettings(GUILD)).reminderChannelId).toBe(CHANNEL);
+		await deleteGuildSettings(GUILD);
+		expect(await getGuildSettings(GUILD)).toEqual({ _id: GUILD });
+		expect((await getGuildSettings(otherGuild)).reminderChannelId).toBe(OTHER_CHANNEL);
+		await deleteGuildSettings(otherGuild);
+	});
 
 	test('requires permissions', async () => {
 		expect((await handle(settings('channel', [], '0'))).data.content).toContain('Manage Server');

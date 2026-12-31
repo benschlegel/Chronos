@@ -1,7 +1,7 @@
 import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
 import { asPrivate } from '../components/layout';
 import { renderReminderList } from '../components/reminderList';
-import { promNumRequests, updateUserbase } from '../monitoring/prometheus';
+import { promNumRequests } from '../monitoring/prometheus';
 import { SlashCommand } from '../types';
 import { ListFilter } from '../utils/DBTypes';
 import { userCommandContexts, userCommandInstalls } from './contexts';
@@ -27,7 +27,6 @@ const command: SlashCommand = {
 	async execute(interaction: ChatInputCommandInteraction) {
 		const userId = interaction.user.id;
 		promNumRequests.inc({ listReminders: 1 });
-		updateUserbase(userId);
 
 		await interaction.reply(asPrivate(await renderReminderList(userId, 1, (interaction.options.getString(optionShow) ?? undefined) as ListFilter | undefined)));
 	},

@@ -9,10 +9,10 @@ import { MAX_NAGS, NAG_INTERVAL, sendNags } from '../src/intervalFunctions/sendN
 import { sendReminders } from '../src/intervalFunctions/sendReminders';
 import { handleDM } from '../src/messageEvents/directMessage';
 import { MAX_ACTIVE_REMINDERS, wikiLinks } from '../src/utils/constants';
-import { addFeedback, addToUserbase, countFeedback, createReminder, findReminderById, getAllUserReminders, getGuildSettings, getUserbaseSize, getUserData, getUserSettings, updateUserSettings } from '../src/utils/databaseAcces';
+import { addFeedback, countFeedback, createReminder, deleteOtherGuildSettings, findReminderById, getAllUserReminders, getGuildSettings, getUserbaseSize, getUserData, getUserSettings, updateGuildSettings, updateUserSettings } from '../src/utils/databaseAcces';
 import { CreateReminder } from '../src/utils/DBTypes';
 import { moveToTimezone } from '../src/utils/moveReminders';
-import { ALICE, BOB, CHANNEL, createFakeDiscord, createId, customIds, getComponents, getText, GUILD, LOCKED_CHANNEL, MODERATOR_ROLE, NO_EMBED_CHANNEL, OTHER_CHANNEL, PRIVATE_THREAD, THREAD_MODERATOR_ROLE } from './fakeDiscord';
+import { ALICE, BOB, CHANNEL, createFakeDiscord, createId, customIds, getComponents, getText, GUILD, LOCKED_CHANNEL, MODERATOR_ROLE, NO_EMBED_CHANNEL, OTHER_CHANNEL, PRIVATE_THREAD, ROLE, THREAD_MODERATOR_ROLE } from './fakeDiscord';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -475,6 +475,112 @@ describe('limit of active reminders', () => {
 	});
 });
 
+describe('stop mentioning me', () => {
+	const channelPath = `/channels/${ CHANNEL }/messages`;
+	const addDue = (changes: Partial<CreateReminder> = {}) => {
+		const reminderDate = new Date(Date.now() - 1000);
+		return addReminder({ reminderDate, sendInOriginalChannel: true, recurrence: daily(reminderDate), mention: BOB, ...changes });
+	};
+	const press = async (id: string, userId: string) => (await handle(discord.button(`stop-mention:${ id }`, { userId }))).data;
+
+	test('is only shown for mentioned users of repeating reminders', async () => {
+		const isShown = async (changes: Partial<CreateReminder>) => {
+			await addDue(changes);
+			await sendReminders(discord.client);
+			return customIds(sentTo(channelPath).at(-1)).includes('stop-mention');
+		};
+		expect(await isShown({})).toBe(true);
+		expect(await isShown({ recurrence: undefined })).toBe(false);
+		expect(await isShown({ mention: undefined })).toBe(false);
+		expect(await isShown({ mention: ROLE })).toBe(false);
+		expect(await isShown({ mention: GUILD })).toBe(false);
+		expect(await isShown({ receiverIds: [ALICE, BOB] })).toBe(false);
+	});
+
+	test('only the mentioned user can use it, the reminder continues without them', async () => {
+		const { _id } = await addDue();
+		for (const userId of [ALICE, createId()]) {
+			await press(_id, userId);
+			expect((await findReminderById(_id))?.mention).toBe(BOB);
+		}
+		const data = await press(_id, BOB);
+		expect(data).toMatchObject({ flags: EPHEMERAL });
+		expect(data.content).toContain('won\'t be mentioned');
+		expect((await press(_id, BOB)).content).toContain('Nobody else');
+
+		await sendReminders(discord.client);
+		expect(sentTo(channelPath).at(-1).allowed_mentions.users).toEqual([ALICE]);
+		expect(await findReminderById(_id)).toMatchObject({ isComplete: false, receiverIds: [ALICE] });
+	});
+
+	test('explains how to leave to those who joined', async () => {
+		const { _id } = await addDue({ receiverIds: [ALICE, BOB] });
+		expect((await press(_id, BOB)).content).toContain('/list-reminders');
+		expect((await press(createId(), BOB)).content).toContain('isn\'t active');
+
+		await handle(discord.button(`cancel-reminder:${ _id }`, { userId: BOB }));
+		const left = await findReminderById(_id);
+		expect(left?.receiverIds).toEqual([ALICE]);
+		expect(left).not.toHaveProperty('mention');
+		await sendReminders(discord.client);
+		expect(sentTo(channelPath).at(-1).allowed_mentions.users).toEqual([ALICE]);
+	});
+
+	test('the message can still be snoozed afterwards, without replacing it', async () => {
+		const { _id } = await addDue();
+		await press(_id, BOB);
+		const delivered = { userId: BOB, message: mentioning(ALICE, BOB) };
+		expect(customIds((await handle(discord.button(`snooze-menu:${ _id }`, delivered))).data)).toContain('snooze');
+
+		const snooze = discord.button(`snooze:${ _id }:60`, delivered);
+		const { data, requests } = await handle(snooze);
+		// 4 = new message, 7 = update
+		expect(requests[0].body.type).toBe(4);
+		expect(data.flags & EPHEMERAL).toBe(EPHEMERAL);
+		expect((await findReminderById(snooze.id))?.receiverIds).toEqual([BOB]);
+
+		const fromMenu = discord.button(`snooze:${ _id }:60`, { userId: BOB, message: { flags: EPHEMERAL } });
+		await handle(fromMenu);
+		expect((await findReminderById(fromMenu.id))?.receiverIds).toEqual([BOB]);
+
+		const fromModal = discord.modal(`snooze-modal:${ _id }`, { when: 'in 2 hours' }, delivered);
+		await handle(fromModal);
+		expect((await findReminderById(fromModal.id))?.receiverIds).toEqual([BOB]);
+
+		const stranger = discord.button(`snooze:${ _id }:60`, { userId: createId(), message: mentioning(ALICE, BOB) });
+		expect((await handle(stranger)).data.content).toContain('Only people who were reminded');
+	});
+});
+
+test('settings of servers without the bot are deleted', async () => {
+	const left = createId();
+	await updateGuildSettings(GUILD, { reminderChannelId: CHANNEL });
+	await updateGuildSettings(left, { reminderChannelId: OTHER_CHANNEL });
+	await getGuildSettings(left);
+	await deleteOtherGuildSettings([GUILD]);
+	expect(await getGuildSettings(left)).toEqual({ _id: left });
+	expect((await getGuildSettings(GUILD)).reminderChannelId).toBe(CHANNEL);
+	await updateGuildSettings(GUILD, { reminderChannelId: undefined });
+});
+
+test('everyone who creates a reminder is counted once', async () => {
+	const userId = createId();
+	const users = await getUserbaseSize();
+	for (let i = 0; i < 2; i++) await handle(discord.command('remindme', [{ name: 'reminder', type: 3, value: 'call mom in 2 hours' }], { userId }));
+	expect(await getUserbaseSize()).toBe(users + 1);
+});
+
+test('people without settings are counted by their reminders, without saving anything else', async () => {
+	const userId = createId();
+	const users = await getUserbaseSize();
+	const { _id } = await addReminder({ mention: userId, sendInOriginalChannel: true });
+	const before = await getUserbaseSize();
+	await handle(discord.button(`snooze:${ _id }:60`, { userId }));
+	expect(await getUserbaseSize()).toBe(before + 1);
+	expect(before).toBeGreaterThanOrEqual(users);
+	expect(await getUserSettings(userId)).toBeNull();
+});
+
 describe('/privacy', () => {
 	test('shared reminders are handed over and mentions are removed, without telling anyone', async () => {
 		const userId = createId();
@@ -529,7 +635,6 @@ describe('/privacy', () => {
 		const unrelated = await addReminder({ receiverIds: [BOB] });
 		await updateUserSettings(userId, { timezone: 'Asia/Tokyo', snoozePresets: ['tonight'] });
 		await addFeedback({ _id: createId(), userId, text: 'more cats', createdAt: new Date() });
-		await addToUserbase(userId);
 		const users = await getUserbaseSize();
 
 		const { data } = await handle(discord.command('privacy', [], { userId }));

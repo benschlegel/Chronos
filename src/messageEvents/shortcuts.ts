@@ -6,7 +6,7 @@ import { createContainer, layoutMessage, textBlock } from '../components/layout'
 import { renderRecentList } from '../components/recentReminders';
 import { renderReminderList } from '../components/reminderList';
 import { renderSettings } from '../components/settings';
-import { promNumRequests, updateUserbase } from '../monitoring/prometheus';
+import { promNumRequests } from '../monitoring/prometheus';
 import { renderSummary } from '../utils/summary';
 
 interface Shortcut {
@@ -23,7 +23,6 @@ export const shortcuts: Shortcut[] = [
 		phrases: ['list', 'all', 'reminders', 'list reminders', 'reminder list'],
 		render: userId => {
 			promNumRequests.inc({ listReminders: 1 });
-			updateUserbase(userId);
 			return renderReminderList(userId, 1);
 		},
 	},

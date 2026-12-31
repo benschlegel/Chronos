@@ -1,5 +1,5 @@
 import { Cron } from 'croner';
-import { Events } from 'discord.js';
+import { Client, Events } from 'discord.js';
 import { client } from './client';
 import { config } from './config';
 import { welcomeGuild } from './guildEvents/welcomeGuild';
@@ -13,7 +13,7 @@ import { sendSummaries } from './intervalFunctions/sendSummaries';
 import { handleDM } from './messageEvents/directMessage';
 import { startMetricsServer } from './monitoring/prometheus';
 import { handleBotEvents, handleBotReady, handleInit } from './utils/botFunctions';
-import { closeDatabase, connectDatabase } from './utils/databaseAcces';
+import { closeDatabase, connectDatabase, deleteGuildSettings, deleteOtherGuildSettings } from './utils/databaseAcces';
 import { secondsToMs, stringify } from './utils/functions';
 import { logError, logInfo } from './utils/logHelpers';
 
@@ -48,7 +48,21 @@ client.once(Events.ClientReady, async readyClient => {
 	schedule('30 * * * * *', () => sendNags(readyClient));
 
 	await deployCommands(readyClient);
+	await deleteLeftGuilds(readyClient);
 });
+
+// removed while the bot was offline
+async function deleteLeftGuilds({ guilds }: Client<true>) {
+	// includes servers with an outage
+	const guildIds = [...guilds.cache.keys()];
+	if (guildIds.length === 0) return;
+	try {
+		const { deletedCount } = await deleteOtherGuildSettings(guildIds);
+		if (deletedCount > 0) logInfo(`msg="deleted settings of servers without the bot" data="${ deletedCount }"`);
+	} catch (err) {
+		logError(`state="deleteLeftGuilds" error="${ stringify(err) }"`);
+	}
+}
 
 client.on(Events.InteractionCreate, handleBotInteraction);
 
@@ -57,6 +71,15 @@ client.on(Events.GuildCreate, async guild => {
 		await welcomeGuild(guild);
 	} catch (err) {
 		logError(`state="welcomeGuild" error="${ stringify(err) }"`);
+	}
+});
+
+// not emitted for outages, those are GuildUnavailable
+client.on(Events.GuildDelete, async guild => {
+	try {
+		await deleteGuildSettings(guild.id);
+	} catch (err) {
+		logError(`state="deleteGuildSettings" error="${ stringify(err) }"`);
 	}
 });
 

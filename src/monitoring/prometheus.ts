@@ -1,6 +1,6 @@
 import { logError, logInfo } from '../utils/logHelpers';
 import { stringify } from '../utils/functions';
-import { addToUserbase, getGlobalActiveDocuments, getUserbaseSize } from '../utils/databaseAcces';
+import { getGlobalActiveDocuments, getUserbaseSize } from '../utils/databaseAcces';
 import * as client from 'prom-client';
 const collectDefaultMetrics = client.collectDefaultMetrics;
 const prefix = 'chronos_';
@@ -67,26 +67,7 @@ export const userbaseGauge = new client.Gauge({
 	},
 });
 
-export const userbaseTimeGauge = new client.Gauge({
-	name: prefix + 'userbase_time',
-	help: 'The time it took to update the userbase.',
-});
-
-const knownUsers = new Set<string>();
-
-export function updateUserbase(id: string) {
-	if (knownUsers.has(id)) return;
-	const endUserbaseTimer = userbaseTimeGauge.startTimer();
-	addToUserbase(id)
-		.then(() => {
-			knownUsers.add(id);
-			endUserbaseTimer();
-		})
-		.catch(err => logError(`msg="couldn't update userbase" error="${ stringify(err) }"`));
-}
-
 export function forgetUser(id: string) {
-	knownUsers.delete(id);
 	activeUsers.delete(id);
 }
 

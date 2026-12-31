@@ -1,6 +1,5 @@
 import { DiscordAPIError } from 'discord.js';
 import { config } from '../config';
-import { updateUserbase } from '../monitoring/prometheus';
 import { buttonRow, wikiButton } from '../components/buttons';
 import { MAX_ACTIVE_REMINDERS } from './constants';
 import { createReminder, deleteReminder, getAllUserReminders, getUserSettings } from './databaseAcces';
@@ -65,6 +64,5 @@ export async function saveAndConfirm(reminder: CreateReminder, confirm: () => Pr
 		logError(`msg="couldn't confirm reminder" id="${ reminder._id }" error="${ stringify(err) }"`);
 		throw err;
 	}
-	updateUserbase(reminder.receiverIds[0]);
 	logDebug('msg="created new reminder"');
 }

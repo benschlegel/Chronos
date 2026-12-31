@@ -9,6 +9,7 @@ import { moderateReminder, openModeration } from '../buttonEvents/moderateRemind
 import { refreshReminder } from '../buttonEvents/refreshReminder';
 import { deleteReminderMessage, undoDone } from '../buttonEvents/sentReminder/deleteReminder';
 import { openSnoozeMenu, snoozeCustom, snoozeReminder, submitSnooze } from '../buttonEvents/sentReminder/snoozeReminder';
+import { stopMention } from '../buttonEvents/sentReminder/stopMention';
 import { selectEarly } from '../buttonEvents/selectEarly';
 import { skipNext } from '../buttonEvents/skipNext';
 import { toggleDelivery } from '../buttonEvents/toggleDelivery';
@@ -60,6 +61,7 @@ const buttonHandlers: Record<ButtonCustomID | LegacyButtonCustomID, ButtonHandle
 	'open-recent': openRecentReminder,
 	'manage-reminder': manageReminder,
 	'disable-summary': turnOffSummary,
+	'stop-mention': stopMention,
 	'move-reminders': moveExistingReminders,
 	'previous-page': openList,
 	'next-page': openList,

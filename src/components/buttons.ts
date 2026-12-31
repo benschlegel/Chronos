@@ -60,9 +60,12 @@ export function snoozeButtons(id: string, presets: SnoozePreset[]) {
 
 export const manageButton = (id: string, label: string) => button('manage-reminder', [id]).setLabel(label);
 
-export function deliveredReminderRows({ _id, recurrence, untilDone }: CreateReminder, presets?: SnoozePreset[]) {
+export function deliveredReminderRows({ _id, recurrence, untilDone }: CreateReminder, presets?: SnoozePreset[], hasMentionedUser = false) {
 	const done = button('delete-reminder', untilDone ? [_id, 'until-done'] : [_id], ButtonStyle.Success).setLabel('✓ Done');
-	const manage = recurrence ? [manageButton(_id, 'Edit or stop repeating').setEmoji('🔁')] : [];
+	const manage = recurrence ? [
+		manageButton(_id, 'Edit or stop repeating').setEmoji('🔁'),
+		...(hasMentionedUser ? [button('stop-mention', [_id]).setEmoji('🔕').setLabel('Stop mentioning me')] : []),
+	] : [];
 	if (!presets) return [buttonRow(done, button('snooze-menu', [_id]).setEmoji('💤').setLabel('Snooze'), ...manage)];
 
 	const [first, ...others] = snoozeButtons(_id, presets);

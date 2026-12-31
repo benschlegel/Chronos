@@ -196,6 +196,7 @@ async function sendInChannel(client: Client, reminder: CreateReminder, receiverI
 	if (!channel?.isSendable()) throw new Error('channel does not support messages');
 
 	const tags = receiverIds.map(id => `<@${ id }>`);
+	let hasMentionedUser = false;
 	const allowedMentions: NonNullable<MessageCreateOptions['allowedMentions']> = { users: [...receiverIds], roles: [], parse: [] };
 
 	if (reminder.mention && reminder.sendInOriginalChannel && !channel.isDMBased()) {
@@ -210,13 +211,14 @@ async function sendInChannel(client: Client, reminder: CreateReminder, receiverI
 		} else if (!receiverIds.includes(mention)) {
 			tags.push(`<@${ mention }>`);
 			allowedMentions.users = [...receiverIds, mention];
+			hasMentionedUser = true;
 		}
 	}
 
 	const isHidden = Boolean(reminder.isPrivate) && !reminder.sendInOriginalChannel;
 	const canEmbed = channel.isDMBased() || (channel.permissionsFor(channel.client.user)?.has(PermissionFlagsBits.EmbedLinks) ?? true);
 	const presets = tags.length === 1 ? await getSnoozePresets(receiverIds) : undefined;
-	return channel.send({ ...createMessage(reminder, { ...options, tags, isHidden, presets, canEmbed, dueAt: getDueDate(reminder, options.isNag) }), allowedMentions });
+	return channel.send({ ...createMessage(reminder, { ...options, tags, isHidden, presets, canEmbed, hasMentionedUser, dueAt: getDueDate(reminder, options.isNag) }), allowedMentions });
 }
 
 interface MessageOptions {
@@ -226,6 +228,8 @@ interface MessageOptions {
 	isNag?: boolean;
 	isEarly?: boolean;
 	canEmbed?: boolean;
+	// someone who doesn't take part
+	hasMentionedUser?: boolean;
 	presets?: SnoozePreset[];
 	dueAt?: Date;
 }
@@ -237,7 +241,7 @@ function describeNext({ recurrence, reminderDate, isComplete }: CreateReminder) 
 	return next ? ` · next ${ time(next, TimestampStyles.ShortDateTime) }` : ' · this was the last time';
 }
 
-export function createMessage(reminder: CreateReminder, { tags = [], note = '', isHidden = false, isNag = false, isEarly = false, canEmbed = true, presets, dueAt }: MessageOptions) {
+export function createMessage(reminder: CreateReminder, { tags = [], note = '', isHidden = false, isNag = false, isEarly = false, canEmbed = true, hasMentionedUser = false, presets, dueAt }: MessageOptions) {
 	const text = isHidden ? `Your private reminder is due${ isEarly ? ' soon' : '' }!` : reminder.reminderContent || DEFAULT_REMINDER_CONTENT;
 	const hasText = !isHidden && text !== DEFAULT_REMINDER_CONTENT;
 	const details: string[] = [];
@@ -260,7 +264,7 @@ export function createMessage(reminder: CreateReminder, { tags = [], note = '', 
 	return {
 		content: [summary, footer].filter(Boolean).join('\n'),
 		embeds: canEmbed ? [new EmbedBuilder().setColor(accentColor).setDescription([heading, ...details].join('\n'))] : [],
-		components: isEarly ? [buttonRow(manageButton(reminder._id, 'Edit or cancel').setEmoji('✏️'))] : deliveredReminderRows(reminder, presets),
+		components: isEarly ? [buttonRow(manageButton(reminder._id, 'Edit or cancel').setEmoji('✏️'))] : deliveredReminderRows(reminder, presets, hasMentionedUser),
 		allowedMentions: { parse: [] },
 	} satisfies MessageCreateOptions;
 }

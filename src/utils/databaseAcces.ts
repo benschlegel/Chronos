@@ -4,15 +4,13 @@ import { QueryCache } from './cache';
 import { MAX_ITEMS_PER_PAGE, MAX_RECEIVERS } from './constants';
 import { EARLY_WINDOW_MS, EarlyFields, MAX_EARLY_MINUTES } from './early';
 import { minutesToMs } from './functions';
-import { CreateReminder, Feedback, GuildSettings, ListFilter, Nag, ParsedReminder, SentMessage, Userbase, UserSettings } from './DBTypes';
+import { CreateReminder, Feedback, GuildSettings, ListFilter, Nag, ParsedReminder, SentMessage, UserSettings } from './DBTypes';
 
 export const dbName = !config.isDev ? 'Chronos' : 'Chronos-Dev';
 export const collectionNameReminders = 'reminders';
-export const collectionNameMetrics = 'metrics';
 export const collectionNameUsers = 'users';
 export const collectionNameGuilds = 'guilds';
 export const collectionNameFeedback = 'feedback';
-const userbaseID = 'userbase';
 
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -20,7 +18,6 @@ const dbClient = new MongoClient(config.mongoUri, { serverSelectionTimeoutMS: 10
 
 const database = dbClient.db(dbName);
 const reminderCollection = database.collection<CreateReminder>(collectionNameReminders);
-const metricCollection = database.collection<Userbase>(collectionNameMetrics);
 const userCollection = database.collection<UserSettings>(collectionNameUsers);
 const guildCollection = database.collection<GuildSettings>(collectionNameGuilds);
 const feedbackCollection = database.collection<Feedback>(collectionNameFeedback);
@@ -60,6 +57,8 @@ export async function connectDatabase() {
 	]);
 	await userCollection.createIndex({ 'summary.nextAt': 1 }, { sparse: true });
 	await feedbackCollection.createIndex({ userId: 1, createdAt: 1 });
+	// list of all user ids, before v2.3.1
+	await database.collection<{ _id: string }>('metrics').deleteOne({ _id: 'userbase' });
 }
 
 export async function closeDatabase() {
@@ -262,9 +261,20 @@ export async function addReceiverToReminder(id: string, receiverId: string, swit
 	));
 }
 
-export async function removeUserFromReminder(id: string, userId: string) {
+export async function removeMention(id: string, userId: string) {
 	return changeReminders(reminderCollection.findOneAndUpdate(
-		{ _id: id, isComplete: false, receiverIds: userId, 'receiverIds.0': { $ne: userId } },
+		{ _id: id, mention: userId, receiverIds: { $ne: userId } },
+		{ $unset: { mention: '' } },
+		{ returnDocument: 'after' },
+	));
+}
+
+export async function removeUserFromReminder(id: string, userId: string) {
+	const filter: Filter<CreateReminder> = { _id: id, isComplete: false, receiverIds: userId, 'receiverIds.0': { $ne: userId } };
+	// otherwise they'd still be mentioned after leaving
+	await reminderCollection.updateOne({ ...filter, mention: userId }, { $unset: { mention: '' } });
+	return changeReminders(reminderCollection.findOneAndUpdate(
+		filter,
 		{ $pull: { receiverIds: userId, 'nag.pending': userId } },
 		{ returnDocument: 'after' },
 	));
@@ -338,21 +348,18 @@ export async function deleteUserData(userId: string) {
 	await Promise.all([
 		changeUser(userId, userCollection.deleteOne({ _id: userId })),
 		feedbackCollection.deleteMany({ userId }),
-		metricCollection.updateOne({ _id: userbaseID }, { $pull: { ids: userId } }),
 	]);
 }
 
-export async function addToUserbase(id: string) {
-	return metricCollection.updateOne(
-		{ _id: userbaseID },
-		{ $addToSet: { ids: id } },
-		{ upsert: true },
-	);
-}
-
+// users with settings or an own reminder, counted on demand so no additional user ids are saved
 export async function getUserbaseSize() {
-	const userbase = await metricCollection.findOne({ _id: userbaseID });
-	return userbase?.ids.length ?? 0;
+	const [result] = await userCollection.aggregate<{ count: number }>([
+		{ $project: { _id: 1 } },
+		{ $unionWith: { coll: collectionNameReminders, pipeline: [{ $project: { _id: { $arrayElemAt: ['$receiverIds', 0] } } }] } },
+		{ $group: { _id: '$_id' } },
+		{ $count: 'count' },
+	]).toArray();
+	return result?.count ?? 0;
 }
 
 export async function getUserSettings(userId: string) {
@@ -400,5 +407,22 @@ export async function updateGuildSettings(guildId: string, changes: Partial<Omit
 		await guildCollection.updateOne({ _id: guildId }, update, { upsert: true });
 	} finally {
 		guildSettings.delete(guildId);
+	}
+}
+
+export async function deleteGuildSettings(guildId: string) {
+	try {
+		await guildCollection.deleteOne({ _id: guildId });
+	} finally {
+		guildSettings.delete(guildId);
+	}
+}
+
+// needs the servers of all shards
+export async function deleteOtherGuildSettings(guildIds: string[]) {
+	try {
+		return await guildCollection.deleteMany({ _id: { $nin: guildIds } });
+	} finally {
+		guildSettings.clear();
 	}
 }

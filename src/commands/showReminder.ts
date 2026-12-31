@@ -1,7 +1,7 @@
 import { AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { asPrivate } from '../components/layout';
 import { renderReminderCard } from '../components/reminderCard';
-import { promNumRequests, updateUserbase } from '../monitoring/prometheus';
+import { promNumRequests } from '../monitoring/prometheus';
 import { SlashCommand } from '../types';
 import { getAllUserReminders } from '../utils/databaseAcces';
 import { CreateReminder } from '../utils/DBTypes';
@@ -45,7 +45,6 @@ const command: SlashCommand = {
 	async execute(interaction: ChatInputCommandInteraction) {
 		const userId = interaction.user.id;
 		promNumRequests.inc({ showReminders: 1 });
-		updateUserbase(userId);
 
 		const input = interaction.options.getString(optionReminder, true).trim();
 		const [{ timezone, is12Hour }, reminders] = await Promise.all([resolveTimezone(userId), getAllUserReminders(userId)]);
